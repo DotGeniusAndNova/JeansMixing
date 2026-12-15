@@ -11,7 +11,7 @@
 <!-- ?v= cache-buster: bump every release so phones fetch fresh files -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=web-v2.13.1">
+<link rel="stylesheet" href="css/style.css?v=web-v2.14.0">
 </head>
 <body>
 
@@ -19,14 +19,14 @@
 <section id="view-projects" class="view">
   <div class="topbar no-print">
     <div class="title" id="projectsTitle">Jeans Mixing</div>
-    <button id="projectsSettings" class="icon-btn" aria-label="Settings">&#9881;</button>
+    <button id="projectsSettings" class="icon-btn" aria-label="Settings" data-i18n-aria="Settings" data-i18n-scope="main">&#9881;</button>
   </div>
   <div class="btn-col no-print">
-    <button id="newProjectBtn" class="primary">&#65291; New project</button>
+    <button id="newProjectBtn" class="primary" data-i18n="＋ New project" data-i18n-scope="main">&#65291; New project</button>
   </div>
-  <h2>Previous projects</h2>
+  <h2 data-i18n="Previous projects" data-i18n-scope="main">Previous projects</h2>
   <div id="projectList"></div>
-  <div id="noProjects" class="empty">No projects yet &mdash; create one to get started.</div>
+  <div id="noProjects" class="empty" data-i18n="No projects yet — create one to get started." data-i18n-scope="main">No projects yet &mdash; create one to get started.</div>
 </section>
 
 <!-- Entry -->
@@ -34,60 +34,60 @@
   <div class="topbar no-print">
     <button id="entryBack">&larr;</button>
     <div class="title" id="entryProjectName"></div>
-    <button id="entryScan" class="icon-btn" aria-label="Scan a project QR code">&#128247;</button>
-    <button id="entrySettings" class="icon-btn" aria-label="Settings">&#9881;</button>
-    <button id="entryDone" class="primary">Done</button>
+    <button id="entryScan" class="icon-btn" aria-label="Scan a project QR code" data-i18n-aria="Scan a project QR code" data-i18n-scope="main">&#128247;</button>
+    <button id="entrySettings" class="icon-btn" aria-label="Settings" data-i18n-aria="Settings" data-i18n-scope="main">&#9881;</button>
+    <button id="entryDone" class="primary" data-i18n="Done" data-i18n-scope="main">Done</button>
   </div>
   <div class="counter" id="entryCounter"></div>
   <div class="size-line">
     <button class="arrow" id="entryLeft">&larr;</button>
-    <div class="field" id="waistField" role="button" aria-label="waist"></div>
+    <div class="field" id="waistField" role="button" aria-label="waist" data-i18n-aria="waist" data-i18n-scope="main"></div>
     <div class="x">x</div>
-    <div class="field" id="lengthField" role="button" aria-label="length"></div>
+    <div class="field" id="lengthField" role="button" aria-label="length" data-i18n-aria="length" data-i18n-scope="main"></div>
     <button class="arrow" id="entryRight">&rarr;</button>
   </div>
   <div class="qty-wrap">
-    <label>quantity:</label>
-    <div class="field" id="qtyField" role="button" aria-label="quantity"></div>
+    <label data-i18n="quantity:" data-i18n-scope="main">quantity:</label>
+    <div class="field" id="qtyField" role="button" aria-label="quantity" data-i18n-aria="quantity" data-i18n-scope="main"></div>
   </div>
   <div class="pad">
     <button id="pad1">1</button><button id="pad2">2</button><button id="pad3">3</button>
     <button id="pad4">4</button><button id="pad5">5</button><button id="pad6">6</button>
     <button id="pad7">7</button><button id="pad8">8</button><button id="pad9">9</button>
-    <button id="padBack">&#9003;</button><button id="pad0">0</button><button id="padEnter" class="enter">Enter</button>
+    <button id="padBack">&#9003;</button><button id="pad0">0</button><button id="padEnter" class="enter" data-i18n="Enter" data-i18n-scope="main">Enter</button>
   </div>
 </section>
 
 <!-- Review -->
 <section id="view-review" class="view">
   <div class="topbar no-print">
-    <button id="reviewBack">&larr; Back</button>
+    <button id="reviewBack" data-i18n="← Back" data-i18n-scope="main">&larr; Back</button>
     <div class="title" id="reviewTitle"></div>
-    <button id="reviewSettings" class="icon-btn" aria-label="Settings">&#9881;</button>
+    <button id="reviewSettings" class="icon-btn" aria-label="Settings" data-i18n-aria="Settings" data-i18n-scope="main">&#9881;</button>
   </div>
   <div class="rows" id="reviewRows"></div>
   <div class="total-line" id="reviewTotal"></div>
   <div class="btn-row no-print">
-    <button id="confirmBtn" class="primary">Confirm</button>
+    <button id="confirmBtn" class="primary" data-i18n="Confirm" data-i18n-scope="main">Confirm</button>
   </div>
 </section>
 
 <!-- Single-size review (experimental text scan) -->
 <section id="view-sizereview" class="view">
   <div class="topbar no-print">
-    <button id="sizeReviewBack">&larr; Back</button>
+    <button id="sizeReviewBack" data-i18n="← Back" data-i18n-scope="main">&larr; Back</button>
     <div class="title" id="sizeReviewTitle"></div>
   </div>
   <div class="crop-wrap no-print"><canvas id="sizeCrop"></canvas></div>
   <div class="sub no-print" id="sizeCropCap"></div>
   <div class="rows" id="sizeReviewRow"></div>
   <div class="size-nav no-print">
-    <button id="sizePrev" aria-label="Previous size">&larr;</button>
-    <button id="sizeNext" aria-label="Next size">&rarr;</button>
+    <button id="sizePrev" aria-label="Previous size" data-i18n-aria="Previous size" data-i18n-scope="main">&larr;</button>
+    <button id="sizeNext" aria-label="Next size" data-i18n-aria="Next size" data-i18n-scope="main">&rarr;</button>
   </div>
   <div class="btn-row no-print">
-    <button id="sizeAddBtn">+ Add size</button>
-    <button id="sizeListBtn" class="primary">Show as list</button>
+    <button id="sizeAddBtn" data-i18n="+ Add size" data-i18n-scope="main">+ Add size</button>
+    <button id="sizeListBtn" class="primary" data-i18n="Show as list" data-i18n-scope="main">Show as list</button>
   </div>
   <div class="total-line" id="sizeReviewTotal"></div>
 </section>
@@ -95,62 +95,62 @@
 <!-- Locked -->
 <section id="view-locked" class="view">
   <div class="topbar no-print">
-    <button id="lockedBack">&larr; Projects</button>
+    <button id="lockedBack" data-i18n="← Projects" data-i18n-scope="main">&larr; Projects</button>
     <div class="title" id="lockedTitle"></div>
-    <button id="lockedSettings" class="icon-btn" aria-label="Settings">&#9881;</button>
+    <button id="lockedSettings" class="icon-btn" aria-label="Settings" data-i18n-aria="Settings" data-i18n-scope="main">&#9881;</button>
   </div>
   <div class="rows" id="lockedRows"></div>
   <div class="total-line" id="lockedTotal"></div>
-  <div class="sub no-print">Box contents are under &#9776; Boxes once placing begins.</div>
+  <div class="sub no-print" data-i18n="Box contents are under ☰ Boxes once placing begins." data-i18n-scope="main">Box contents are under &#9776; Boxes once placing begins.</div>
   <div class="btn-row no-print">
-    <button id="printBtn">&#128438; Print</button>
-    <button id="startPlacingBtn" class="primary">Start placing</button>
+    <button id="printBtn" data-i18n="🖶 Print" data-i18n-scope="main">&#128438; Print</button>
+    <button id="startPlacingBtn" class="primary" data-i18n="Start placing" data-i18n-scope="main">Start placing</button>
   </div>
 </section>
 
 <!-- Placing -->
 <section id="view-placing" class="view">
   <div class="topbar no-print">
-    <button id="placingBack">&larr; Project</button>
+    <button id="placingBack" data-i18n="← Project" data-i18n-scope="main">&larr; Project</button>
     <div class="title" id="placingSubtitle"></div>
-    <button id="placingSettings" class="icon-btn" aria-label="Settings">&#9881;</button>
+    <button id="placingSettings" class="icon-btn" aria-label="Settings" data-i18n-aria="Settings" data-i18n-scope="main">&#9881;</button>
   </div>
   <div id="placingMain">
     <div class="slot-line" id="bundleLayerView"></div>
-    <div class="flip-cue" id="flipCue">&#128260; flip after this pair</div>
+    <div class="flip-cue" id="flipCue" data-i18n="🔄 flip after this pair" data-i18n-scope="main">&#128260; flip after this pair</div>
     <div class="size-big" id="sizeBig"></div>
     <div class="placed-line" id="placedView"></div>
     <div class="add-row" id="addRow"></div>
     <div class="nav-row">
-      <button id="placeUndo">&#8617; Undo</button>
+      <button id="placeUndo" data-i18n="↩ Undo" data-i18n-scope="main">&#8617; Undo</button>
       <button id="placeLeft">&larr;</button>
       <button id="placeRight">&rarr;</button>
     </div>
     <div class="btn-row">
-      <button id="placeDone" class="primary">Done</button>
+      <button id="placeDone" class="primary" data-i18n="Done" data-i18n-scope="main">Done</button>
     </div>
     <div class="btn-row">
-      <button id="boxMenuBtn">&#9776; Boxes</button>
-      <button id="staplingBtn">stapling</button>
-      <button id="reviewSizesBtn">&#9776; Menu</button>
+      <button id="boxMenuBtn" data-i18n="☰ Boxes" data-i18n-scope="main">&#9776; Boxes</button>
+      <button id="staplingBtn" data-i18n="stapling" data-i18n-scope="main">stapling</button>
+      <button id="reviewSizesBtn" data-i18n="☰ Menu" data-i18n-scope="main">&#9776; Menu</button>
     </div>
-    <div class="timeline-label">History</div>
+    <div class="timeline-label" data-i18n="History" data-i18n-scope="main">History</div>
     <div class="timeline" id="timelineRows"></div>
     <div class="pace-line no-print" id="paceLine"></div>
   </div>
   <div id="placingComplete" style="display:none">
-    <h2>Placing complete!</h2>
+    <h2 data-i18n="Placing complete!" data-i18n-scope="main">Placing complete!</h2>
     <div class="rows" id="completeRows"></div>
     <div class="total-line" id="completeTotal"></div>
     <div class="rate-line" id="completeRate" style="display:none"></div>
     <div class="btn-row no-print">
-      <button id="completeLeaderboardBtn">&#127942; Leaderboard</button>
-      <button id="completeBack">&larr; Back to project</button>
+      <button id="completeLeaderboardBtn" data-i18n="🏆 Leaderboard" data-i18n-scope="main">&#127942; Leaderboard</button>
+      <button id="completeBack" data-i18n="← Back to project" data-i18n-scope="main">&larr; Back to project</button>
     </div>
     <div class="btn-row no-print">
-      <button id="completeReviewBtn">Review placing</button>
-      <button id="completeBoxesBtn">Boxes</button>
-      <button id="completeBreaksBtn">Breaks</button>
+      <button id="completeReviewBtn" data-i18n="Review placing" data-i18n-scope="main">Review placing</button>
+      <button id="completeBoxesBtn" data-i18n="Boxes" data-i18n-scope="main">Boxes</button>
+      <button id="completeBreaksBtn" data-i18n="Breaks" data-i18n-scope="main">Breaks</button>
     </div>
   </div>
 </section>
@@ -158,12 +158,12 @@
 <!-- Box detail -->
 <section id="view-box" class="view">
   <div class="topbar no-print">
-    <button id="boxBack">&larr; Back</button>
+    <button id="boxBack" data-i18n="← Back" data-i18n-scope="main">&larr; Back</button>
     <div class="title" id="boxTitle"></div>
-    <button id="boxSettings" class="icon-btn" aria-label="Settings">&#9881;</button>
+    <button id="boxSettings" class="icon-btn" aria-label="Settings" data-i18n-aria="Settings" data-i18n-scope="main">&#9881;</button>
   </div>
   <table class="btable">
-    <thead><tr><th>Pair</th><th>Size</th><th>Bundle</th><th>Layer</th></tr></thead>
+    <thead><tr><th data-i18n="Pair" data-i18n-scope="main">Pair</th><th data-i18n="Size" data-i18n-scope="main">Size</th><th data-i18n="Bundle" data-i18n-scope="main">Bundle</th><th data-i18n="Layer" data-i18n-scope="main">Layer</th></tr></thead>
     <tbody id="boxRows"></tbody>
   </table>
 </section>
@@ -171,192 +171,206 @@
 <!-- Stapling -->
 <section id="view-stapling" class="view">
   <div class="topbar no-print">
-    <button id="stapleBack">&larr; Back</button>
-    <div class="title">Stapling</div>
-    <button id="stapleSettings" class="icon-btn" aria-label="Settings">&#9881;</button>
+    <button id="stapleBack" data-i18n="← Back" data-i18n-scope="main">&larr; Back</button>
+    <div class="title" data-i18n="Stapling" data-i18n-scope="main">Stapling</div>
+    <button id="stapleSettings" class="icon-btn" aria-label="Settings" data-i18n-aria="Settings" data-i18n-scope="main">&#9881;</button>
   </div>
   <div class="staple-big" id="stapleTitle"></div>
   <div class="staple-line" id="stapleLine"></div>
   <input class="num-input" id="stapleInput" type="number" inputmode="numeric" min="0">
   <div class="btn-row no-print" style="margin-top:0.889rem">
-    <button id="stapleCancel">Cancel</button>
-    <button id="stapleDone" class="primary">Done</button>
+    <button id="stapleCancel" data-i18n="Cancel" data-i18n-scope="main">Cancel</button>
+    <button id="stapleDone" class="primary" data-i18n="Done" data-i18n-scope="main">Done</button>
   </div>
 </section>
 
 <!-- Settings -->
 <section id="view-settings" class="view">
   <div class="topbar no-print">
-    <button id="settingsBack">&larr; Back</button>
-    <div class="title" id="settingsTitle">Settings</div>
+    <button id="settingsBack" data-i18n="← Back" data-i18n-scope="app">&larr; Back</button>
+    <div class="title" id="settingsTitle" data-i18n="Settings" data-i18n-scope="app">Settings</div>
   </div>
-  <div class="set-head" id="projectSectionLabel">Defaults for new projects</div>
+  <div class="set-head" id="projectSectionLabel" data-i18n="Defaults for new projects" data-i18n-scope="app">Defaults for new projects</div>
   <div class="sub" id="settingsDisclaimer" style="margin-bottom:0.25rem"></div>
   <div class="set-row" id="pairsRow">
-    <div class="set-label">Pairs per box</div>
+    <div class="set-label" data-i18n="Pairs per box" data-i18n-scope="app">Pairs per box</div>
     <input id="setPairs" class="num-input-sm" type="number" inputmode="numeric" min="1">
   </div>
   <div class="set-row" id="flipRow">
-    <div class="set-label">Flipping (bundles)</div>
-    <button id="setFlipToggle" class="toggle">On</button>
+    <div class="set-label" data-i18n="Flipping (bundles)" data-i18n-scope="app">Flipping (bundles)</div>
+    <button id="setFlipToggle" class="toggle" data-i18n="On" data-i18n-scope="app">On</button>
   </div>
   <div class="btn-col no-print" id="manageBundlesWrap">
-    <button id="manageBundlesBtn">Manage bundles</button>
+    <button id="manageBundlesBtn" data-i18n="Manage bundles" data-i18n-scope="app">Manage bundles</button>
   </div>
-  <div class="set-head">App</div>
-  <div class="set-label" style="margin:0.889rem 0 0.222rem">Quick-add buttons</div>
+  <div class="set-head" data-i18n="App" data-i18n-scope="app">App</div>
+  <div class="set-row" id="languageRow">
+    <div>
+      <div class="set-label">Language / Idioma</div>
+      <div class="sub">English / Español</div>
+    </div>
+    <button id="languageBtn" class="toggle">English</button>
+  </div>
+  <div class="set-label" style="margin:0.889rem 0 0.222rem" data-i18n="Quick-add buttons" data-i18n-scope="app">Quick-add buttons</div>
   <div class="set-row">
-    <div class="sub">How many (1&ndash;5)</div>
+    <div class="sub" data-i18n="How many (1–5)" data-i18n-scope="app">How many (1&ndash;5)</div>
     <div class="stepper">
-      <button id="qDown" aria-label="fewer buttons">&minus;</button>
+      <button id="qDown" aria-label="fewer buttons" data-i18n-aria="fewer buttons" data-i18n-scope="app">&minus;</button>
       <span id="qCount">3</span>
-      <button id="qUp" aria-label="more buttons">+</button>
+      <button id="qUp" aria-label="more buttons" data-i18n-aria="more buttons" data-i18n-scope="app">+</button>
     </div>
   </div>
   <div id="quickAddInputs"></div>
   <div class="set-row">
-    <div class="set-label">Dark mode</div>
-    <button id="setDarkToggle" class="toggle">Off</button>
+    <div class="set-label" data-i18n="Dark mode" data-i18n-scope="app">Dark mode</div>
+    <button id="setDarkToggle" class="toggle" data-i18n="Off" data-i18n-scope="app">Off</button>
   </div>
   <div class="set-row">
     <div>
-      <div class="set-label">UI scale</div>
-      <div class="sub">Makes everything bigger or smaller</div>
+      <div class="set-label" data-i18n="UI scale" data-i18n-scope="app">UI scale</div>
+      <div class="sub" data-i18n="Makes everything bigger or smaller" data-i18n-scope="app">Makes everything bigger or smaller</div>
     </div>
     <div class="stepper">
-      <button id="scaleDown" aria-label="smaller">&minus;</button>
+      <button id="scaleDown" aria-label="smaller" data-i18n-aria="smaller" data-i18n-scope="app">&minus;</button>
       <span id="scaleVal">100%</span>
-      <button id="scaleUp" aria-label="bigger">+</button>
+      <button id="scaleUp" aria-label="bigger" data-i18n-aria="bigger" data-i18n-scope="app">+</button>
     </div>
   </div>
   <div class="set-row" id="padScaleWrap">
     <div>
-      <div class="set-label">Number pad height</div>
-      <div class="sub">How tall the number pad keys are</div>
+      <div class="set-label" data-i18n="Number pad height" data-i18n-scope="app">Number pad height</div>
+      <div class="sub" data-i18n="How tall the number pad keys are" data-i18n-scope="app">How tall the number pad keys are</div>
     </div>
     <div class="stepper">
-      <button id="padScaleDown" aria-label="shorter keys">&minus;</button>
+      <button id="padScaleDown" aria-label="shorter keys" data-i18n-aria="shorter keys" data-i18n-scope="app">&minus;</button>
       <span id="padScaleVal">100%</span>
-      <button id="padScaleUp" aria-label="taller keys">+</button>
+      <button id="padScaleUp" aria-label="taller keys" data-i18n-aria="taller keys" data-i18n-scope="app">+</button>
     </div>
   </div>
   <div class="btn-col no-print" style="margin-top:1.111rem">
-    <button id="advancedSettingsBtn">Advanced settings</button>
-    <div class="sub" style="margin-top:0.25rem">Photo processing engine, experimental features.</div>
+    <button id="advancedSettingsBtn" data-i18n="Advanced settings" data-i18n-scope="app">Advanced settings</button>
+    <div class="sub" style="margin-top:0.25rem" data-i18n="Photo processing engine, experimental features." data-i18n-scope="app">Photo processing engine, experimental features.</div>
   </div>
   <div id="breaksWrap">
-    <div class="set-head">Breaks</div>
-    <div class="sub" style="margin-bottom:0.25rem">Your usual break times. They only adjust the leaderboard time — placing never stops for them.</div>
+    <div class="set-head" data-i18n="Breaks" data-i18n-scope="app">Breaks</div>
+    <div class="sub" style="margin-bottom:0.25rem" data-i18n="Your usual break times. They only adjust the leaderboard time — placing never stops for them." data-i18n-scope="app">Your usual break times. They only adjust the leaderboard time — placing never stops for them.</div>
     <div id="breakList"></div>
     <div class="btn-col no-print" style="margin-top:0.556rem">
-      <button id="breakAddBtn">+ Add break</button>
+      <button id="breakAddBtn" data-i18n="+ Add break" data-i18n-scope="app">+ Add break</button>
     </div>
   </div>
   <div class="btn-col no-print" id="installWrap" style="margin-top:1.111rem">
-    <button id="installAppBtn">Install app</button>
-    <div class="sub" id="installAppNote" style="margin-top:0.25rem">Add it to your home screen for offline use, no browser bar.</div>
+    <button id="installAppBtn" data-i18n="Install app" data-i18n-scope="app">Install app</button>
+    <div class="sub" id="installAppNote" style="margin-top:0.25rem" data-i18n="Add it to your home screen for offline use, no browser bar." data-i18n-scope="app">Add it to your home screen for offline use, no browser bar.</div>
   </div>
   <div class="btn-col no-print" style="margin-top:1.111rem">
-    <button id="shareAppBtn">Share app</button>
-    <div class="sub" style="margin-top:0.25rem">Show a QR code others can scan to open the app.</div>
+    <button id="shareAppBtn" data-i18n="Share app" data-i18n-scope="app">Share app</button>
+    <div class="sub" style="margin-top:0.25rem" data-i18n="Show a QR code others can scan to open the app." data-i18n-scope="app">Show a QR code others can scan to open the app.</div>
   </div>
   <div class="btn-col no-print" style="margin-top:1.111rem">
-    <button id="leaderboardBtn">&#127942; Leaderboard</button>
-    <div class="sub" style="margin-top:0.25rem">Your top 10 jeans-per-minute scores. Swipe right in Settings to open it too.</div>
+    <button id="leaderboardBtn" data-i18n="🏆 Leaderboard" data-i18n-scope="app">&#127942; Leaderboard</button>
+    <div class="sub" style="margin-top:0.25rem" data-i18n="Your top 10 jeans-per-minute scores. Swipe right in Settings to open it too." data-i18n-scope="app">Your top 10 jeans-per-minute scores. Swipe right in Settings to open it too.</div>
   </div>
   <div class="btn-col no-print" id="updateWrap" style="margin-top:1.111rem">
-    <button id="checkUpdatesBtn">Check for updates</button>
+    <button id="checkUpdatesBtn" data-i18n="Check for updates" data-i18n-scope="app">Check for updates</button>
     <div class="sub" id="updateStatus" style="margin-top:0.25rem"></div>
   </div>
   <div class="btn-col no-print" id="resetProjectWrap" style="margin-top:1.111rem; display:none">
-    <button id="resetProjectBtn" class="danger">Reset project</button>
-    <div class="sub" style="margin-top:0.25rem">Clears all placing progress. The size list stays, and it stays locked.</div>
+    <button id="resetProjectBtn" class="danger" data-i18n="Reset project" data-i18n-scope="app">Reset project</button>
+    <div class="sub" style="margin-top:0.25rem" data-i18n="Clears all placing progress. The size list stays, and it stays locked." data-i18n-scope="app">Clears all placing progress. The size list stays, and it stays locked.</div>
   </div>
   <div class="btn-col no-print" id="shareProjectWrap" style="margin-top:1.111rem; display:none">
-    <button id="shareProjectBtn">Share project</button>
-    <div class="sub" style="margin-top:0.25rem">Show a QR code with this project's sizes and quantities — scan it from another phone to copy the project.</div>
+    <button id="shareProjectBtn" data-i18n="Share project" data-i18n-scope="app">Share project</button>
+    <div class="sub" style="margin-top:0.25rem" data-i18n="Show a QR code with this project&#x27;s sizes and quantities — scan it from another phone to copy the project." data-i18n-scope="app">Show a QR code with this project's sizes and quantities — scan it from another phone to copy the project.</div>
   </div>
   <div class="btn-col no-print" id="resetWrap" style="margin-top:1.111rem">
-    <button id="resetDefaultsBtn" class="danger">Reset to defaults</button>
+    <button id="resetDefaultsBtn" class="danger" data-i18n="Reset to defaults" data-i18n-scope="app">Reset to defaults</button>
   </div>
 </section>
 
 <!-- Advanced settings -->
 <section id="view-advanced" class="view">
   <div class="topbar no-print">
-    <button id="advancedBack">&larr; Back</button>
-    <div class="title">Advanced settings</div>
+    <button id="advancedBack" data-i18n="← Back" data-i18n-scope="app">&larr; Back</button>
+    <div class="title" data-i18n="Advanced settings" data-i18n-scope="app">Advanced settings</div>
   </div>
   <div class="set-row">
     <div>
-      <div class="set-label">Photo processing engine</div>
-      <div class="sub" id="scanEngineSub">WebGPU uses the phone&rsquo;s graphics chip and is faster on most phones; WebAssembly works everywhere.</div>
+      <div class="set-label" data-i18n="Photo processing engine" data-i18n-scope="app">Photo processing engine</div>
+      <div class="sub" id="scanEngineSub" data-i18n="WebGPU uses the phone’s graphics chip and is faster on most phones; WebAssembly works everywhere." data-i18n-scope="app">WebGPU uses the phone&rsquo;s graphics chip and is faster on most phones; WebAssembly works everywhere.</div>
     </div>
     <button id="scanEngineBtn" class="toggle">WebGPU</button>
   </div>
   <div class="set-row">
     <div>
-      <div class="set-label">Keep screen awake</div>
-      <div class="sub" id="awakeSub">The screen stays on while you're placing.</div>
+      <div class="set-label" data-i18n="Keep screen awake" data-i18n-scope="app">Keep screen awake</div>
+      <div class="sub" id="awakeSub" data-i18n="The screen stays on while you&#x27;re placing." data-i18n-scope="app">The screen stays on while you're placing.</div>
     </div>
-    <button id="setAwakeToggle" class="toggle">Off</button>
+    <button id="setAwakeToggle" class="toggle" data-i18n="Off" data-i18n-scope="app">Off</button>
   </div>
   <div class="set-row">
     <div>
-      <div class="set-label">Experimental features</div>
-      <div class="sub">Try in-progress features as they arrive</div>
+      <div class="set-label" data-i18n="Experimental features" data-i18n-scope="app">Experimental features</div>
+      <div class="sub" data-i18n="Try in-progress features as they arrive" data-i18n-scope="app">Try in-progress features as they arrive</div>
     </div>
-    <button id="setExperimentalToggle" class="toggle">Off</button>
+    <button id="setExperimentalToggle" class="toggle" data-i18n="Off" data-i18n-scope="app">Off</button>
+  </div>
+  <div class="set-row" id="spanishScopeRow">
+    <div>
+      <div class="set-label">Spanish coverage / Alcance del español</div>
+      <div class="sub">Main workflow only, or whole app / Solo el flujo principal o toda la app</div>
+    </div>
+    <button id="spanishScopeBtn" class="toggle">Whole / Toda</button>
   </div>
   <div class="btn-col no-print" style="margin-top:1.111rem">
-    <button id="modulesBtn">Modules</button>
-    <div class="sub" style="margin-top:0.25rem">Reinstall the text reader or the QR scanner, and tweak how they read.</div>
+    <button id="modulesBtn" data-i18n="Modules" data-i18n-scope="app">Modules</button>
+    <div class="sub" style="margin-top:0.25rem" data-i18n="Reinstall the text reader or the QR scanner, and tweak how they read." data-i18n-scope="app">Reinstall the text reader or the QR scanner, and tweak how they read.</div>
   </div>
   <div class="btn-col no-print" style="margin-top:1.111rem">
-    <button id="benchmarkBtn">Benchmark</button>
-    <div class="sub" style="margin-top:0.25rem">Time the text reader on this phone — WebGPU vs WebAssembly, five runs each.</div>
+    <button id="benchmarkBtn" data-i18n="Benchmark" data-i18n-scope="app">Benchmark</button>
+    <div class="sub" style="margin-top:0.25rem" data-i18n="Time the text reader on this phone — WebGPU vs WebAssembly, five runs each." data-i18n-scope="app">Time the text reader on this phone — WebGPU vs WebAssembly, five runs each.</div>
   </div>
 </section>
 
 <!-- Benchmark -->
 <section id="view-benchmark" class="view">
   <div class="topbar no-print">
-    <button id="benchmarkBack">&larr; Back</button>
-    <div class="title">Benchmark</div>
+    <button id="benchmarkBack" data-i18n="← Back" data-i18n-scope="app">&larr; Back</button>
+    <div class="title" data-i18n="Benchmark" data-i18n-scope="app">Benchmark</div>
   </div>
-  <div class="sub" style="margin-bottom:0.5rem">Times the text reader on this phone, five runs each, so one lucky run can&rsquo;t flatter it. Pick the processor, pick a photo or use the default test sheet, and hit Run.</div>
+  <div class="sub" style="margin-bottom:0.5rem" data-i18n="Times the text reader on this phone, five runs each, so one lucky run can’t flatter it. Pick the processor, pick a photo or use the default test sheet, and hit Run." data-i18n-scope="app">Times the text reader on this phone, five runs each, so one lucky run can&rsquo;t flatter it. Pick the processor, pick a photo or use the default test sheet, and hit Run.</div>
   <div class="set-row">
     <div>
-      <div class="set-label">Processor</div>
-      <div class="sub">Which engine to time. Both runs each one five times.</div>
+      <div class="set-label" data-i18n="Processor" data-i18n-scope="app">Processor</div>
+      <div class="sub" data-i18n="Which engine to time. Both runs each one five times." data-i18n-scope="app">Which engine to time. Both runs each one five times.</div>
     </div>
   </div>
   <div class="btn-row no-print">
     <button id="benchWebgpuBtn" class="toggle">WebGPU</button>
     <button id="benchWasmBtn" class="toggle">WebAssembly</button>
-    <button id="benchBothBtn" class="toggle">Both</button>
+    <button id="benchBothBtn" class="toggle" data-i18n="Both" data-i18n-scope="app">Both</button>
   </div>
   <div class="set-row">
     <div>
-      <div class="set-label">Test photo</div>
-      <div class="sub" id="benchFileSub">Default test sheet — 8 sizes, 351 pairs.</div>
+      <div class="set-label" data-i18n="Test photo" data-i18n-scope="app">Test photo</div>
+      <div class="sub" id="benchFileSub" data-i18n="Default test sheet — 8 sizes, 351 pairs." data-i18n-scope="app">Default test sheet — 8 sizes, 351 pairs.</div>
     </div>
-    <button id="benchFileBtn">Choose a photo&hellip;</button>
+    <button id="benchFileBtn" data-i18n="Choose a photo…" data-i18n-scope="app">Choose a photo&hellip;</button>
   </div>
   <div class="btn-row no-print" id="benchDefaultWrap" style="display:none">
-    <button id="benchDefaultBtn">Use the default test sheet</button>
+    <button id="benchDefaultBtn" data-i18n="Use the default test sheet" data-i18n-scope="app">Use the default test sheet</button>
   </div>
   <input type="file" id="benchFileInput" accept="image/*" style="display:none">
   <div class="btn-col no-print" style="margin-top:0.889rem">
-    <button id="benchRunBtn" class="primary">Run benchmark</button>
+    <button id="benchRunBtn" class="primary" data-i18n="Run benchmark" data-i18n-scope="app">Run benchmark</button>
   </div>
   <div class="sub" id="benchStatus" style="margin-top:0.5rem"></div>
   <div id="benchResults" style="margin-top:0.5rem"></div>
   <div id="benchLogWrap" style="display:none; margin-top:0.889rem">
-    <div class="set-label" style="margin-bottom:0.25rem">Log</div>
+    <div class="set-label" style="margin-bottom:0.25rem" data-i18n="Log" data-i18n-scope="app">Log</div>
     <pre class="bench-log" id="benchLog"></pre>
     <div class="btn-col no-print" style="margin-top:0.5rem">
-      <button id="benchCopyBtn">Copy log</button>
+      <button id="benchCopyBtn" data-i18n="Copy log" data-i18n-scope="app">Copy log</button>
     </div>
   </div>
 </section>
@@ -364,24 +378,24 @@
 <!-- Modules -->
 <section id="view-modules" class="view">
   <div class="topbar no-print">
-    <button id="modulesBack">&larr; Back</button>
-    <div class="title">Modules</div>
+    <button id="modulesBack" data-i18n="← Back" data-i18n-scope="app">&larr; Back</button>
+    <div class="title" data-i18n="Modules" data-i18n-scope="app">Modules</div>
   </div>
-  <div class="sub" style="margin-bottom:0.5rem">The scanner engines. Reinstall one if it starts acting up — only that module is re-downloaded, the rest of the app is untouched.</div>
+  <div class="sub" style="margin-bottom:0.5rem" data-i18n="The scanner engines. Reinstall one if it starts acting up — only that module is re-downloaded, the rest of the app is untouched." data-i18n-scope="app">The scanner engines. Reinstall one if it starts acting up — only that module is re-downloaded, the rest of the app is untouched.</div>
   <div id="moduleList"></div>
 </section>
 
 <!-- Module detail -->
 <section id="view-module" class="view">
   <div class="topbar no-print">
-    <button id="moduleBack">&larr; Back</button>
-    <div class="title" id="moduleTitle">Module</div>
+    <button id="moduleBack" data-i18n="← Back" data-i18n-scope="app">&larr; Back</button>
+    <div class="title" id="moduleTitle" data-i18n="Module" data-i18n-scope="app">Module</div>
   </div>
   <div class="sub" id="moduleDesc" style="margin-bottom:0.5rem"></div>
   <div id="moduleFiles"></div>
   <div id="moduleOptions"></div>
   <div class="btn-col no-print" style="margin-top:0.889rem">
-    <button id="moduleReinstall" class="primary">Reinstall</button>
+    <button id="moduleReinstall" class="primary" data-i18n="Reinstall" data-i18n-scope="app">Reinstall</button>
   </div>
   <div id="moduleProgressWrap" style="display:none">
     <div class="sub" id="moduleStatus" style="margin-bottom:0.25rem"></div>
@@ -392,107 +406,107 @@
 <!-- Leaderboard -->
 <section id="view-leaderboard" class="view">
   <div class="topbar no-print">
-    <button id="leaderboardBack">&larr; Back</button>
-    <div class="title">Leaderboard</div>
+    <button id="leaderboardBack" data-i18n="← Back" data-i18n-scope="app">&larr; Back</button>
+    <div class="title" data-i18n="Leaderboard" data-i18n-scope="app">Leaderboard</div>
   </div>
-  <div class="sub" style="margin-bottom:0.5rem">Top 10 jeans per minute — regular pull only. Tap &#10005; to delete a score.</div>
+  <div class="sub" style="margin-bottom:0.5rem" data-i18n="Top 10 jeans per minute — regular pull only. Tap ✕ to delete a score." data-i18n-scope="app">Top 10 jeans per minute — regular pull only. Tap &#10005; to delete a score.</div>
   <div id="leaderboardRows"></div>
 </section>
 
 <!-- Manage bundles -->
 <section id="view-bundles" class="view">
   <div class="topbar no-print">
-    <button id="bundlesBack">&larr; Back</button>
-    <div class="title">Manage bundles</div>
-    <button id="bundleAdd" class="icon-btn" aria-label="Add bundle">&#65291;</button>
+    <button id="bundlesBack" data-i18n="← Back" data-i18n-scope="app">&larr; Back</button>
+    <div class="title" data-i18n="Manage bundles" data-i18n-scope="app">Manage bundles</div>
+    <button id="bundleAdd" class="icon-btn" aria-label="Add bundle" data-i18n-aria="Add bundle" data-i18n-scope="app">&#65291;</button>
   </div>
   <div class="sub" id="bundleTotalHint"></div>
   <div id="bundleList"></div>
   <div class="btn-col no-print" style="margin-top:0.889rem">
-    <button id="bundlesDone" class="primary">Done</button>
+    <button id="bundlesDone" class="primary" data-i18n="Done" data-i18n-scope="app">Done</button>
   </div>
 </section>
 
 <section id="view-mixsizes" class="view">
   <div class="topbar no-print">
-    <button id="mixSizesBack">&larr; Back</button>
-    <div class="title" id="mixSizesTitle">Sizes</div>
+    <button id="mixSizesBack" data-i18n="← Back" data-i18n-scope="main">&larr; Back</button>
+    <div class="title" id="mixSizesTitle" data-i18n="Sizes" data-i18n-scope="main">Sizes</div>
   </div>
   <div class="sub" id="mixTotalLine" style="margin-bottom:0.5rem"></div>
   <div id="mixSizeList"></div>
   <div class="btn-col no-print" style="margin-top:0.889rem">
-    <button id="mixSizesAdd">&#65291; Add size</button>
+    <button id="mixSizesAdd" data-i18n="＋ Add size" data-i18n-scope="main">&#65291; Add size</button>
   </div>
   <div class="btn-col no-print" style="margin-top:0.556rem">
-    <button id="mixSizesDone" class="primary">Done</button>
+    <button id="mixSizesDone" class="primary" data-i18n="Done" data-i18n-scope="main">Done</button>
   </div>
 </section>
 
 <section id="view-mixcapacity" class="view">
   <div class="topbar no-print">
-    <button id="mixCapBack">&larr; Back</button>
-    <div class="title">Box capacity</div>
+    <button id="mixCapBack" data-i18n="← Back" data-i18n-scope="main">&larr; Back</button>
+    <div class="title" data-i18n="Box capacity" data-i18n-scope="main">Box capacity</div>
   </div>
   <div class="sub" id="mixCapTotal" style="margin-bottom:0.75rem"></div>
   <div class="set-row">
-    <div class="set-label" id="mixCapLabel">Per box</div>
+    <div class="set-label" id="mixCapLabel" data-i18n="Per box" data-i18n-scope="main">Per box</div>
     <input id="mixCapInput" class="num-input-sm" type="number" inputmode="numeric" min="1">
   </div>
   <div class="btn-col no-print" style="margin-top:0.889rem">
-    <button id="mixCapDone" class="primary">Done</button>
+    <button id="mixCapDone" class="primary" data-i18n="Done" data-i18n-scope="main">Done</button>
   </div>
 </section>
 
 <section id="view-mixboxes" class="view">
   <div class="topbar no-print">
-    <button id="mixBoxesBack">&larr; Back</button>
-    <div class="title">Boxes needed</div>
+    <button id="mixBoxesBack" data-i18n="← Back" data-i18n-scope="main">&larr; Back</button>
+    <div class="title" data-i18n="Boxes needed" data-i18n-scope="main">Boxes needed</div>
   </div>
   <div id="mixBoxesMath" style="margin:0.5rem 0 1rem"></div>
   <div class="btn-col no-print">
-    <button id="mixBoxesOverride" style="display:none">Skip the safety box</button>
-    <button id="mixBoxesSave" class="primary">Save project</button>
+    <button id="mixBoxesOverride" style="display:none" data-i18n="Skip the safety box" data-i18n-scope="main">Skip the safety box</button>
+    <button id="mixBoxesSave" class="primary" data-i18n="Save project" data-i18n-scope="main">Save project</button>
   </div>
 </section>
 
 <section id="view-mixplacing" class="view">
   <div class="topbar no-print">
-    <button id="mixPlacingBack">&larr; Project</button>
+    <button id="mixPlacingBack" data-i18n="← Project" data-i18n-scope="main">&larr; Project</button>
     <div class="title" id="mixPlacingTitle"></div>
-    <button id="mixPlacingSettings" class="icon-btn" aria-label="Settings">&#9881;</button>
+    <button id="mixPlacingSettings" class="icon-btn" aria-label="Settings" data-i18n-aria="Settings" data-i18n-scope="main">&#9881;</button>
   </div>
   <div id="mixPlacingMain">
     <div class="size-big" id="mixSizeBig"></div>
     <div class="slot-line" id="mixGuide"></div>
     <div class="sub" id="mixSizeStatus" style="margin-bottom:0.5rem"></div>
     <div class="nav-row">
-      <button id="mixUndo">&#8617; Undo</button>
+      <button id="mixUndo" data-i18n="↩ Undo" data-i18n-scope="main">&#8617; Undo</button>
       <button id="mixLeft">&larr;</button>
       <button id="mixRight">&rarr;</button>
     </div>
     <div class="btn-row">
-      <button id="mixFinishSize" class="primary">Finish size</button>
+      <button id="mixFinishSize" class="primary" data-i18n="Finish size" data-i18n-scope="main">Finish size</button>
     </div>
     <div class="btn-row">
-      <button id="mixBoxMenuBtn">&#9776; Boxes</button>
+      <button id="mixBoxMenuBtn" data-i18n="☰ Boxes" data-i18n-scope="main">&#9776; Boxes</button>
     </div>
-    <div class="timeline-label">History</div>
+    <div class="timeline-label" data-i18n="History" data-i18n-scope="main">History</div>
     <div class="timeline" id="mixTimelineRows"></div>
   </div>
   <div id="mixConsolidate" style="display:none">
-    <h2>All placed!</h2>
+    <h2 data-i18n="All placed!" data-i18n-scope="main">All placed!</h2>
     <div id="mixConsolidateBody"></div>
     <div class="btn-row no-print" style="margin-top:1rem">
-      <button id="mixConsolidateBack">&larr; Back to project</button>
+      <button id="mixConsolidateBack" data-i18n="← Back to project" data-i18n-scope="main">&larr; Back to project</button>
     </div>
   </div>
 </section>
 
 <section id="view-mixbox" class="view">
   <div class="topbar no-print">
-    <button id="mixBoxBack">&larr; Back</button>
+    <button id="mixBoxBack" data-i18n="← Back" data-i18n-scope="main">&larr; Back</button>
     <div class="title" id="mixBoxTitle"></div>
-    <button id="mixBoxSettings" class="icon-btn" aria-label="Settings">&#9881;</button>
+    <button id="mixBoxSettings" class="icon-btn" aria-label="Settings" data-i18n-aria="Settings" data-i18n-scope="main">&#9881;</button>
   </div>
   <div class="sub" id="mixBoxNote" style="margin-bottom:0.5rem"></div>
   <div id="mixBoxRows"></div>
@@ -500,8 +514,8 @@
 
 <div id="modalOverlay"><div id="modalBox"></div></div>
 <div id="toast"></div>
-<div id="scanOverlay" class="no-print"><div id="scanBox"><div id="scanStatus">Reading your sheet…</div><div id="scanBarWrap"><div id="scanBar"></div></div></div></div>
-<div id="cropOverlay" class="no-print"><div id="cropBox"><div id="cropTitle">Place the corners on the sheet</div><div id="cropStage"><canvas id="cropCanvas"></canvas><div class="crop-handle" id="cropHandle0"></div><div class="crop-handle" id="cropHandle1"></div><div class="crop-handle" id="cropHandle2"></div><div class="crop-handle" id="cropHandle3"></div><div id="cropMag"><canvas id="cropMagCanvas" width="132" height="132"></canvas></div></div><div id="cropHint">Drag the four dots onto the corners of the sheet, then Straighten.</div><div id="cropLoadStatus" style="display:none"></div><div id="cropBtnsEdit" class="mbtns"><button id="cropStraighten" class="primary">Straighten</button><button id="cropSkipEdit">Skip crop</button></div><div id="cropBtnsPreview" class="mbtns" style="display:none"><button id="cropScanThis" class="primary">Scan this</button><button id="cropAdjust">Adjust corners</button><button id="cropSkipPreview">Skip crop</button></div></div></div>
+<div id="scanOverlay" class="no-print"><div id="scanBox"><div id="scanStatus" data-i18n="Reading your sheet…" data-i18n-scope="main">Reading your sheet…</div><div id="scanBarWrap"><div id="scanBar"></div></div></div></div>
+<div id="cropOverlay" class="no-print"><div id="cropBox"><div id="cropTitle" data-i18n="Place the corners on the sheet" data-i18n-scope="main">Place the corners on the sheet</div><div id="cropStage"><canvas id="cropCanvas"></canvas><div class="crop-handle" id="cropHandle0"></div><div class="crop-handle" id="cropHandle1"></div><div class="crop-handle" id="cropHandle2"></div><div class="crop-handle" id="cropHandle3"></div><div id="cropMag"><canvas id="cropMagCanvas" width="132" height="132"></canvas></div></div><div id="cropHint" data-i18n="Drag the four dots onto the corners of the sheet, then Straighten." data-i18n-scope="main">Drag the four dots onto the corners of the sheet, then Straighten.</div><div id="cropLoadStatus" style="display:none"></div><div id="cropBtnsEdit" class="mbtns"><button id="cropStraighten" class="primary" data-i18n="Straighten" data-i18n-scope="main">Straighten</button><button id="cropSkipEdit" data-i18n="Skip crop" data-i18n-scope="main">Skip crop</button></div><div id="cropBtnsPreview" class="mbtns" style="display:none"><button id="cropScanThis" class="primary" data-i18n="Scan this" data-i18n-scope="main">Scan this</button><button id="cropAdjust" data-i18n="Adjust corners" data-i18n-scope="main">Adjust corners</button><button id="cropSkipPreview" data-i18n="Skip crop" data-i18n-scope="main">Skip crop</button></div></div></div>
 
 <!-- QR scanner -->
 <div id="qrOverlay" class="no-print">
@@ -513,10 +527,10 @@
       <div class="qr-corner bl"></div>
       <div class="qr-corner br"></div>
     </div>
-    <div id="qrStatus">Point the camera at the project QR code</div>
+    <div id="qrStatus" data-i18n="Point the camera at the project QR code" data-i18n-scope="main">Point the camera at the project QR code</div>
     <div class="mbtns">
-      <button id="qrUsePhoto">Use a photo instead</button>
-      <button id="qrCancel">Cancel</button>
+      <button id="qrUsePhoto" data-i18n="Use a photo instead" data-i18n-scope="main">Use a photo instead</button>
+      <button id="qrCancel" data-i18n="Cancel" data-i18n-scope="main">Cancel</button>
     </div>
     <input type="file" id="qrFileInput" accept="image/*" style="display:none">
   </div>
@@ -525,19 +539,20 @@
 <!-- Text scanner (beta) -->
 <div id="textOverlay" class="no-print">
   <div id="textBox">
-    <div id="textStatus">Take a photo of the sheet</div>
+    <div id="textStatus" data-i18n="Take a photo of the sheet" data-i18n-scope="main">Take a photo of the sheet</div>
     <div class="mbtns">
-      <button id="textTakePhoto" class="primary">Take photo</button>
-      <button id="textUsePhoto">Scan from photo</button>
-      <button id="textCancel">Cancel</button>
+      <button id="textTakePhoto" class="primary" data-i18n="Take photo" data-i18n-scope="main">Take photo</button>
+      <button id="textUsePhoto" data-i18n="Scan from photo" data-i18n-scope="main">Scan from photo</button>
+      <button id="textCancel" data-i18n="Cancel" data-i18n-scope="main">Cancel</button>
     </div>
     <input type="file" id="textCameraInput" accept="image/*" capture="environment" style="display:none">
     <input type="file" id="textFileInput" accept="image/*" multiple style="display:none">
   </div>
 </div>
 
-<script src="js/model.js?v=web-v2.13.1"></script>
-<script src="js/scan-parse.js?v=web-v2.13.1"></script>
-<script src="js/app.js?v=web-v2.13.1"></script>
+<script src="js/model.js?v=web-v2.14.0"></script>
+<script src="js/scan-parse.js?v=web-v2.14.0"></script>
+<script src="js/i18n.js?v=web-v2.14.0"></script>
+<script src="js/app.js?v=web-v2.14.0"></script>
 </body>
 </html>

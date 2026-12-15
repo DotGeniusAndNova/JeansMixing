@@ -349,6 +349,7 @@ button:disabled { opacity: 0.35; }
 .set-head:first-of-type { margin-top: 0.25rem; }
 #setPairs:disabled { opacity: 0.5; }
 .toggle { min-width: 4.889rem; }
+#view-benchmark .btn-row .toggle { min-width: 0; padding-left: 0.25rem; padding-right: 0.25rem; font-size: 0.9rem; }
 .toggle.on { background: var(--brand); border-color: var(--brand); color: #fff; }
 /* Module detail: one row per file, and the reinstall progress bar. */
 .mod-file { padding: 0.444rem 0.111rem; border-bottom: 0.056rem solid #eee; }

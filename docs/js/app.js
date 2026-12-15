@@ -15,9 +15,80 @@
   var M = window.JM;
   // Single source of truth for the displayed version (Projects title).
   // Bump this with every release, alongside the ?v= cache-busters.
-  var APP_VERSION = '2.13.1';
+  var APP_VERSION = '2.14.0';
 
   function el(id) { return document.getElementById(id); }
+
+  /* ------------------------------------------------------------ language
+     Built-in English/Spanish only — never browser auto-translate, which
+     rewrites live DOM text under the app. Strings are keyed by their
+     English source/template in js/i18n.js. Scope 'main' is the work
+     flow; scope 'app' is settings/advanced/modules/benchmark/etc. and
+     only translates when Spanish coverage is set to the whole app.
+     Whole-app lookup falls back to main translations for shared words
+     like Back/Cancel. User-entered names and raw OCR text never pass
+     through tr(). */
+  var I18N = window.JM_I18N || { main: {}, app: {} };
+  function spanishOn(scope) {
+    return settings.language === 'es' &&
+      (scope !== 'app' || settings.spanishScope === 'whole');
+  }
+  function tr(text, scope, vars) {
+    var out = text;
+    if (spanishOn(scope)) {
+      var dict = I18N[scope === 'app' ? 'app' : 'main'] || {};
+      if (dict[text]) out = dict[text];
+      else if (scope === 'app' && I18N.main && I18N.main[text]) out = I18N.main[text];
+    }
+    if (vars) {
+      Object.keys(vars).forEach(function (k) {
+        out = out.split('{' + k + '}').join(String(vars[k]));
+      });
+    }
+    return out;
+  }
+  function localeFor(scope) { return spanishOn(scope) ? 'es-US' : 'en-US'; }
+  function sizeLabel(e) {
+    return e && e.anySize ? tr('Any Size', 'main') : M.prettySize(e);
+  }
+  function displaySizeLabel(w, l) {
+    return w === 'Any Size' ? tr('Any Size', 'main') : M.displaySize(w, l);
+  }
+  function bundleDisplayName(name, scope) {
+    if (!spanishOn(scope || 'main')) return name;
+    var m = /^bundle (\d+)$/i.exec(String(name || ''));
+    if (m) return tr('bundle {n}', scope || 'main', { n: m[1] });
+    if (String(name || '').toLowerCase() === 'top pair') return tr('top pair', scope || 'main');
+    return name;
+  }
+  function localizedDateName(date, scope) {
+    try {
+      return new Intl.DateTimeFormat(localeFor(scope), {
+        month: 'short', day: 'numeric', year: 'numeric',
+        hour: 'numeric', minute: '2-digit'
+      }).format(date);
+    } catch (e) { return M.projectDisplayName(date); }
+  }
+  function applyLanguage() {
+    if (document.documentElement) {
+      document.documentElement.lang = settings.language === 'es' ? 'es' : 'en';
+    }
+    if (!document.querySelectorAll) return;
+    var nodes = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var text = node.getAttribute('data-i18n');
+      var scope = node.getAttribute('data-i18n-scope') || 'main';
+      if (text) node.textContent = tr(text, scope);
+    }
+    var ariaNodes = document.querySelectorAll('[data-i18n-aria]');
+    for (var j = 0; j < ariaNodes.length; j++) {
+      var ariaNode = ariaNodes[j];
+      var ariaText = ariaNode.getAttribute('data-i18n-aria');
+      var ariaScope = ariaNode.getAttribute('data-i18n-scope') || 'main';
+      if (ariaText) ariaNode.setAttribute('aria-label', tr(ariaText, ariaScope));
+    }
+  }
 
   var projects = M.Store.load();
   var ui = M.Store.loadUI();
@@ -80,6 +151,10 @@
       // Keep the screen on while placing (Wake Lock API). Off by
       // default — a screen that never sleeps eats battery.
       keepAwake: false,
+      // Built-in UI language. English by default; Spanish can cover only
+      // the main work flow or the whole app (Advanced settings).
+      language: 'en',
+      spanishScope: 'whole',
       // Set-and-forget break ranges. Scoring-only: they adjust the
       // leaderboard time, never the placing itself. No breaks by default —
       // a pull only counts breaks he actually took (set them in Settings,
@@ -102,6 +177,8 @@
       scanEngine: s.scanEngine === 'wasm' ? 'wasm' : 'webgpu',
       modules: { paddleocr: { tiltCorrection: true } },
       keepAwake: s.keepAwake === true,
+      language: s.language === 'es' ? 'es' : 'en',
+      spanishScope: s.spanishScope === 'main' ? 'main' : 'whole',
       breaks: d.breaks
     };
     /* A stored tilt-correction off stays off; anything else (missing,
@@ -160,6 +237,7 @@
     document.documentElement.setAttribute('data-theme', settings.darkMode ? 'dark' : 'light');
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', settings.darkMode ? '#121212' : '#FAFAFA');
+    applyLanguage();
   }
   function bundleLayersTotal(t) {
     return (t || settings).bundles.reduce(function (s, b) { return s + b.layers; }, 0);
@@ -430,17 +508,18 @@
   function projectSubtitle(p) {
     if (p.mode === 'straight') {
       var mt = (p.mixEntries || []).reduce(function (s, e) { return s + (e.qty || 0); }, 0);
-      var sub = 'straight mix \u2022 ' + (p.itemName || 'items');
-      if ((p.mixEntries || []).length) sub += ' \u2022 ' + mt + ' counted';
-      if (p.mixBoxes > 0) sub += ' \u2022 ' + p.mixBoxes + ' boxes';
-      if (p.locked) sub += ' \u2022 locked';
+      var sub = tr('straight mix', 'main') + ' \u2022 ' + (p.itemName || tr('items', 'main'));
+      if ((p.mixEntries || []).length) sub += ' \u2022 ' + tr('{count} counted', 'main', { count: mt });
+      if (p.mixBoxes > 0) sub += ' \u2022 ' + tr(p.mixBoxes === 1 ? '{n} box' : '{n} boxes', 'main', { n: p.mixBoxes });
+      if (p.locked) sub += ' \u2022 ' + tr('locked', 'main');
       return sub;
     }
     var total = p.entries.reduce(function (s, e) { return s + e.qty; }, 0);
-    var sub = p.entries.length + ' sizes \u2022 ' + total + ' pairs';
-    if (p.locked) sub += ' \u2022 locked';
+    var sub = tr(p.entries.length === 1 ? '{n} size' : '{n} sizes', 'main', { n: p.entries.length }) +
+      ' \u2022 ' + tr(total === 1 ? '{n} pair' : '{n} pairs', 'main', { n: total });
+    if (p.locked) sub += ' \u2022 ' + tr('locked', 'main');
     var placing = M.totalPlaced(p);
-    if (placing > 0) sub += ' \u2022 placing ' + placing + '/' + total;
+    if (placing > 0) sub += ' \u2022 ' + tr('placing {placed}/{total}', 'main', { placed: placing, total: total });
     return sub;
   }
 
@@ -464,23 +543,23 @@
       meta.appendChild(sb);
       var del = document.createElement('button');
       del.className = 'del danger';
-      del.textContent = 'Delete';
+      del.textContent = tr('Delete', 'main');
       del.onclick = function (ev) {
         ev.stopPropagation();
         showModal({
-          title: 'Delete project?',
-          message: 'Delete "' + p.name + '"? This can\'t be undone.',
+          title: tr('Delete project?', 'main'),
+          message: tr('Delete "{name}"? This can’t be undone.', 'main', { name: p.name }),
           rowButtons: true,
           buttons: [
             {
-              label: 'Delete', danger: true, onClick: function () {
+              label: tr('Delete', 'main'), danger: true, onClick: function () {
                 projects = projects.filter(function (x) { return x.id !== p.id; });
                 if (ui.activeId === p.id) ui.activeId = null;
                 persist();
                 showProjects();
               }
             },
-            { label: 'Cancel' }
+            { label: tr('Cancel', 'main') }
           ]
         });
       };
@@ -555,7 +634,8 @@
     setEnabled(el('entryLeft'), entry.index > 0);
     var n = p.entries.length, i = entry.index;
     el('entryCounter').textContent =
-      i < n ? 'Entry ' + (i + 1) + ' of ' + n : (n === 0 ? 'Entry 1' : 'Entry ' + (n + 1) + ' (new)');
+      i < n ? tr('Entry {i} of {n}', 'main', { i: i + 1, n: n })
+        : (n === 0 ? tr('Entry 1', 'main') : tr('Entry {n} (new)', 'main', { n: n + 1 }));
     // The camera button scans project QR codes — no longer experimental.
     el('entryScan').style.display = '';
   }
@@ -612,9 +692,9 @@
     for (var i = 0; i < p.entries.length; i++) {
       if (i !== entry.index && p.entries[i].waist === w && p.entries[i].length === l) {
         showModal({
-          title: 'Duplicate size',
-          message: M.displaySize(w, l) + ' is already in the list.',
-          buttons: [{ label: 'OK', primary: true }]
+          title: tr('Duplicate size', 'main'),
+          message: tr('{size} is already in the list.', 'main', { size: displaySizeLabel(w, l) }),
+          buttons: [{ label: tr('OK', 'main'), primary: true }]
         });
         return false;
       }
@@ -669,7 +749,7 @@
       saveDraft();
     }
     if (p.entries.length === 0) {
-      toast('Add at least one size first');
+      toast(tr('Add at least one size first', 'main'));
       return;
     }
     /* Done from the entry screen: back to the single-size review when
@@ -709,7 +789,7 @@
   function renderReview() {
     var p = activeProject();
     if (!p) return showProjects();
-    el('reviewTitle').textContent = 'Review sizes \u2014 ' + p.name;
+    el('reviewTitle').textContent = tr('Review sizes — {name}', 'main', { name: p.name });
     var rows = el('reviewRows');
     rows.innerHTML = '';
     p.entries.forEach(function (e, pos) {
@@ -748,23 +828,23 @@
         var okBtn = document.createElement('button');
         okBtn.className = 'szbtn primary';
         okBtn.textContent = '\u2713';
-        okBtn.setAttribute('aria-label', 'Save size');
+        okBtn.setAttribute('aria-label', tr('Save size', 'main'));
         var noBtn = document.createElement('button');
         noBtn.className = 'szbtn';
         noBtn.textContent = '\u2715';
-        noBtn.setAttribute('aria-label', 'Cancel size edit');
+        noBtn.setAttribute('aria-label', tr('Cancel size edit', 'main'));
         function saveSizeEdit() {
           var w = wIn.value, l = lIn.value;
           if (!/^\d\d$/.test(w) || !/^\d\d$/.test(l)) {
-            toast('Sizes are two digits each');
+            toast(tr('Sizes are two digits each', 'main'));
             return;
           }
           for (var i = 0; i < p.entries.length; i++) {
             if (i !== pos && p.entries[i].waist === w && p.entries[i].length === l) {
               showModal({
-                title: 'Duplicate size',
-                message: M.displaySize(w, l) + ' is already in the list.',
-                buttons: [{ label: 'OK', primary: true }]
+                title: tr('Duplicate size', 'main'),
+                message: tr('{size} is already in the list.', 'main', { size: displaySizeLabel(w, l) }),
+                buttons: [{ label: tr('OK', 'main'), primary: true }]
               });
               return;
             }
@@ -809,26 +889,28 @@
       var sz = document.createElement('div');
       sz.className = 'sz';
       if (e.scanFlag) {
-        sz.textContent = '\u26A0 Check this row';
+        sz.textContent = tr('⚠ Check this row', 'main');
         /* The plain text the engine actually read shows on every
            flagged row, experimental mode or not (alex's call,
            2026-11-15) — it tells him what size and quantity the
            scan tried to read, so he can fix the row himself. A row
            added by hand has no scan to quote — it just says so. */
         var note = '';
-        if (e.scanFlag.reason === 'duplicate') note = 'already in the list';
-        else if (e.scanFlag.reason === 'missing') note = 'not found on the page';
-        else if (e.scanFlag.reason === 'guessed') note = 'quantity was a guess — check it';
+        if (e.scanFlag.reason === 'duplicate') note = tr('already in the list', 'main');
+        else if (e.scanFlag.reason === 'missing') note = tr('not found on the page', 'main');
+        else if (e.scanFlag.reason === 'guessed') note = tr('quantity was a guess — check it', 'main');
         var raw = document.createElement('div');
         raw.className = 'flag-raw';
         if (e.scanFlag.reason === 'added') {
-          raw.textContent = 'Added by hand \u2014 set the size and quantity';
+          raw.textContent = tr('Added by hand — set the size and quantity', 'main');
         } else {
-          raw.textContent = 'Scanned as: ' + (e.scanFlag.raw || '(unreadable)') + (note ? ' \u2014 ' + note : '');
+          raw.textContent = note
+            ? tr('Scanned as: {raw} — {note}', 'main', { raw: e.scanFlag.raw || tr('(unreadable)', 'main'), note: note })
+            : tr('Scanned as: {raw}', 'main', { raw: e.scanFlag.raw || tr('(unreadable)', 'main') });
         }
         sz.appendChild(raw);
       } else {
-        sz.textContent = M.displaySize(e.waist, e.length);
+        sz.textContent = displaySizeLabel(e.waist, e.length);
       }
       sz.onclick = function () {
         reviewSizeEdit = { pos: pos, waist: e.waist, length: e.length };
@@ -888,21 +970,23 @@
       var del = document.createElement('button');
       del.className = 'danger';
       del.textContent = '\u2715';
-      del.setAttribute('aria-label', 'Delete size');
+      del.setAttribute('aria-label', tr('Delete size', 'main'));
       del.onclick = function () {
         showModal({
-          title: 'Delete size?',
-          message: 'Delete ' + (e.scanFlag ? 'scanned row "' + (e.scanFlag.raw || '') + '"' : M.displaySize(e.waist, e.length)) + ' from the list?',
+          title: tr('Delete size?', 'main'),
+          message: e.scanFlag
+            ? tr('Delete scanned row "{raw}" from the list?', 'main', { raw: e.scanFlag.raw || '' })
+            : tr('Delete {size} from the list?', 'main', { size: displaySizeLabel(e.waist, e.length) }),
           rowButtons: true,
           buttons: [
             {
-              label: 'Delete', danger: true, onClick: function () {
+              label: tr('Delete', 'main'), danger: true, onClick: function () {
                 p.entries.splice(pos, 1);
                 persist();
                 rerender();
               }
             },
-            { label: 'Cancel' }
+            { label: tr('Cancel', 'main') }
           ]
         });
       };
@@ -916,8 +1000,8 @@
     var p = activeProject();
     var total = p.entries.reduce(function (s, e) { return s + e.qty; }, 0);
     var flagged = p.entries.filter(function (e) { return e.scanFlag; }).length;
-    el('reviewTotal').textContent = 'Total: ' + total + ' pairs' +
-      (flagged ? ' \u2014 ' + flagged + ' row' + (flagged === 1 ? '' : 's') + ' need attention' : '');
+    el('reviewTotal').textContent = tr(total === 1 ? 'Total: {total} pair' : 'Total: {total} pairs', 'main', { total: total }) +
+      (flagged ? ' \u2014 ' + tr(flagged === 1 ? '1 row needs attention' : '{n} rows need attention', 'main', { n: flagged }) : '');
   }
 
   /* Both review totals, for edits that don't re-render (a quantity
@@ -953,28 +1037,29 @@
   function renderSizeReview() {
     var p = activeProject();
     if (!p) return showProjects();
-    el('sizeReviewTitle').textContent = 'Review sizes';
+    el('sizeReviewTitle').textContent = tr('Review sizes', 'main');
     if (sizeReviewIdx >= p.entries.length) sizeReviewIdx = Math.max(0, p.entries.length - 1);
     if (sizeReviewIdx < 0) sizeReviewIdx = 0;
     var rowWrap = el('sizeReviewRow');
     rowWrap.innerHTML = '';
     var last = p.entries.length === 0 || sizeReviewIdx === p.entries.length - 1;
     if (p.entries.length === 0) {
-      el('sizeCropCap').textContent = 'No sizes yet \u2014 tap Add size to start the list.';
+      el('sizeCropCap').textContent = tr('No sizes yet — tap Add size to start the list.', 'main');
       el('sizePrev').disabled = true;
       el('sizeNext').disabled = true;
-      el('sizeListBtn').textContent = 'Show as list';
+      el('sizeListBtn').textContent = tr('Show as list', 'main');
       updateSizeReviewTotal();
       drawSizeCrop(null);
       return;
     }
     var e = p.entries[sizeReviewIdx];
-    el('sizeCropCap').textContent = 'Size ' + (sizeReviewIdx + 1) + ' of ' + p.entries.length +
-      (e.scanCrop ? ' \u2014 page ' + (e.scanCrop.page + 1) : '');
+    el('sizeCropCap').textContent = e.scanCrop
+      ? tr('Size {i} of {n} — page {page}', 'main', { i: sizeReviewIdx + 1, n: p.entries.length, page: e.scanCrop.page + 1 })
+      : tr('Size {i} of {n}', 'main', { i: sizeReviewIdx + 1, n: p.entries.length });
     rowWrap.appendChild(buildReviewRow(p, e, sizeReviewIdx, renderSizeReview, true));
     el('sizePrev').disabled = sizeReviewIdx === 0;
     el('sizeNext').disabled = last;
-    el('sizeListBtn').textContent = last ? 'Create project' : 'Show as list';
+    el('sizeListBtn').textContent = last ? tr('Create project', 'main') : tr('Show as list', 'main');
     updateSizeReviewTotal();
     drawSizeCrop(e);
   }
@@ -988,10 +1073,10 @@
     var cap = (p.pairsPerBox > 0) ? p.pairsPerBox : M.BOX_CAPACITY;
     var line = el('sizeReviewTotal');
     if (total % cap === 0) {
-      line.textContent = 'Total: ' + total + ' pairs \u2014 ' + (total / cap) + ' boxes';
+      line.textContent = tr((total / cap) === 1 ? 'Total: {total} pairs — {boxes} box' : 'Total: {total} pairs — {boxes} boxes', 'main', { total: total, boxes: total / cap });
       line.classList.remove('bad');
     } else {
-      line.textContent = 'Total: ' + total + ' pairs \u2014 not divisible by ' + cap;
+      line.textContent = tr('Total: {total} pairs — not divisible by {cap}', 'main', { total: total, cap: cap });
       line.classList.add('bad');
     }
   }
@@ -1016,7 +1101,7 @@
       ctx.fillText(msg, canvas.width / 2, canvas.height / 2);
     }
     if (!e || !e.scanCrop || !e.scanCrop.box) {
-      placeholder(e ? 'No photo for this row' : 'No sizes yet');
+      placeholder(e ? tr('No photo for this row', 'main') : tr('No sizes yet', 'main'));
       return;
     }
     var crop = e.scanCrop;
@@ -1063,16 +1148,17 @@
   function onConfirm() {
     var p = activeProject();
     if (p.entries.length === 0) {
-      toast('Nothing to confirm \u2014 the list is empty');
+      toast(tr('Nothing to confirm — the list is empty', 'main'));
       return;
     }
     var flagged = p.entries.filter(function (e) { return e.scanFlag; }).length;
     if (flagged) {
       showModal({
-        title: 'Rows need attention',
-        message: flagged + ' scanned row' + (flagged === 1 ? ' still needs' : 's still need') +
-          ' a fix. Tap a flagged row to correct it, or delete it, then confirm.',
-        buttons: [{ label: 'OK', primary: true }]
+        title: tr('Rows need attention', 'main'),
+        message: flagged === 1
+          ? tr('1 scanned row still needs a fix. Tap a flagged row to correct it, or delete it, then confirm.', 'main')
+          : tr('{n} scanned rows still need a fix. Tap a flagged row to correct it, or delete it, then confirm.', 'main', { n: flagged }),
+        buttons: [{ label: tr('OK', 'main'), primary: true }]
       });
       return;
     }
@@ -1084,12 +1170,12 @@
     }
     var boxes = total / cap;
     showModal({
-      title: 'Confirm box count',
-      message: total + ' pairs \u2192 ' + boxes + ' boxes. Is this correct?',
+      title: tr('Confirm box count', 'main'),
+      message: tr(boxes === 1 ? '{total} pairs → {boxes} box. Is this correct?' : '{total} pairs → {boxes} boxes. Is this correct?', 'main', { total: total, boxes: boxes }),
       rowButtons: true,
       buttons: [
         {
-          label: 'Yes', primary: true, onClick: function () {
+          label: tr('Yes', 'main'), primary: true, onClick: function () {
             p.locked = true;
             p.lockedBoxCount = boxes;
             p.entryDraft = null;
@@ -1103,7 +1189,7 @@
             showLocked();
           }
         },
-        { label: 'No' }
+        { label: tr('No', 'main') }
       ]
     });
   }
@@ -1154,10 +1240,14 @@
   var cropLoadTotal = 0, cropLoadDone = 0;
   function cropLoadStatusText() {
     function mb(n) { return (n / 1048576).toFixed(1) + ' MB'; }
-    if (cropLoadTotal > 0) return 'Downloading straightener… ' + mb(cropLoadDone) + ' / ' + mb(cropLoadTotal) +
-      ' (' + Math.round(cropLoadDone / cropLoadTotal * 100) + '%)';
-    if (cropLoadDone > 0) return 'Downloading straightener… ' + mb(cropLoadDone);
-    return 'Loading straightener…';
+    if (cropLoadTotal > 0) return tr('Downloading straightener… {done} MB / {total} MB ({pct}%)', 'main', {
+      done: (cropLoadDone / 1048576).toFixed(1), total: (cropLoadTotal / 1048576).toFixed(1),
+      pct: Math.round(cropLoadDone / cropLoadTotal * 100)
+    });
+    if (cropLoadDone > 0) return tr('Downloading straightener… {done} MB', 'main', {
+      done: (cropLoadDone / 1048576).toFixed(1)
+    });
+    return tr('Loading straightener…', 'main');
   }
   function cropUpdateLoadLine() {
     var line = el('cropLoadStatus');
@@ -1344,10 +1434,10 @@
     el('cropBtnsEdit').style.display = mode === 'edit' ? 'flex' : 'none';
     el('cropBtnsPreview').style.display = mode === 'preview' ? 'flex' : 'none';
     for (var i = 0; i < 4; i++) el('cropHandle' + i).style.display = mode === 'edit' ? 'block' : 'none';
-    el('cropTitle').textContent = mode === 'edit' ? 'Place the corners on the sheet' : 'Straightened preview';
+    el('cropTitle').textContent = mode === 'edit' ? tr('Place the corners on the sheet', 'main') : tr('Straightened preview', 'main');
     el('cropHint').textContent = mode === 'edit'
-      ? 'Drag the four dots onto the corners of the sheet, then Straighten. Hold a dot to see it magnified.'
-      : 'Scan this straightened page, or go back and adjust the corners.';
+      ? tr('Drag the four dots onto the corners of the sheet, then Straighten. Hold a dot to see it magnified.', 'main')
+      : tr('Scan this straightened page, or go back and adjust the corners.', 'main');
     if (mode !== 'edit') cropHideMag();
     ['cropStraighten', 'cropSkipEdit', 'cropScanThis', 'cropAdjust', 'cropSkipPreview'].forEach(function (id) {
       el(id).disabled = false;
@@ -1361,7 +1451,7 @@
   }
   function cropStraighten() {
     var st = cropState; if (!st) return;
-    el('cropTitle').textContent = 'Straightening…';
+    el('cropTitle').textContent = tr('Straightening…', 'main');
     /* Only Straighten is disabled: Skip stays live the whole wait, so a
        stuck load can never trap alex on this screen again — skipping
        finishes with the original photo, and the pending load resolving
@@ -1380,7 +1470,7 @@
       cropSetMode('preview');
     }).catch(function () {
       if (!cropState) return;
-      toast('Straightener could not load — scanning the original instead');
+      toast(tr('Straightener could not load — scanning the original instead', 'main'));
       cropFinish(st.src);
     });
   }
@@ -1454,12 +1544,12 @@
     // The camera button offers both readers: the printed sheet (text,
     // beta) or a project QR code.
     showModal({
-      title: 'Scan',
-      message: 'Read the printed sheet, or scan a project QR code.',
+      title: tr('Scan', 'main'),
+      message: tr('Read the printed sheet, or scan a project QR code.', 'main'),
       buttons: [
-        { label: 'Scan text (beta)', primary: true, onClick: function () { startTextScanner(); } },
-        { label: 'QR code', onClick: function () { startQrScanner(); } },
-        { label: 'Cancel' }
+        { label: tr('Scan text (beta)', 'main'), primary: true, onClick: function () { startTextScanner(); } },
+        { label: tr('QR code', 'main'), onClick: function () { startQrScanner(); } },
+        { label: tr('Cancel', 'main') }
       ]
     });
   }
@@ -1525,27 +1615,27 @@
     qrRaf = (window.requestAnimationFrame || function (fn) { return setTimeout(fn, 200); })(qrTick);
   }
   function startQrScanner() {
-    qrStatus('Starting camera…');
+    qrStatus(tr('Starting camera…', 'main'));
     el('qrOverlay').classList.add('open');
     armBackGuard();
     ensureJsQr().then(function (ok) {
       if (!qrOverlayOpen()) return; // cancelled while the reader loaded
       if (!ok) {
-        qrStatus('Couldn’t load the QR reader — reload the app and try again, or use a photo instead.');
+        qrStatus(tr('Couldn’t load the QR reader — reload the app and try again, or use a photo instead.', 'main'));
         return;
       }
       var nav = (typeof navigator !== 'undefined') ? navigator : null;
       if (!nav || !nav.mediaDevices || !nav.mediaDevices.getUserMedia) {
-        qrStatus('This device has no camera to use here — use a photo instead.');
+        qrStatus(tr('This device has no camera to use here — use a photo instead.', 'main'));
         return;
       }
       // The browser asks for camera permission here. The prompt can sit
       // unanswered, so say so plainly — and nudge if it still hasn't
       // answered after a while, instead of silently hanging.
-      qrStatus('Waiting for camera permission — allow the camera when asked.');
+      qrStatus(tr('Waiting for camera permission — allow the camera when asked.', 'main'));
       qrPermTimer = setTimeout(function () {
         if (qrOverlayOpen() && !qrStream) {
-          qrStatus('Still waiting for camera permission — if you don’t see a prompt, tap Cancel and try again.');
+          qrStatus(tr('Still waiting for camera permission — if you don’t see a prompt, tap Cancel and try again.', 'main'));
         }
       }, 15000);
       nav.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
@@ -1562,11 +1652,11 @@
             var pr = v.play();
             if (pr && pr.catch) pr.catch(function () {});
           }
-          qrStatus('Point the camera at the project QR code');
+          qrStatus(tr('Point the camera at the project QR code', 'main'));
           qrScanning = true;
           qrLookTimer = setTimeout(function () {
             if (qrScanning && qrOverlayOpen()) {
-              qrStatus('Still looking — try moving closer, or hold the phone steady.');
+              qrStatus(tr('Still looking — try moving closer, or hold the phone steady.', 'main'));
             }
           }, 20000);
           qrRaf = (window.requestAnimationFrame || function (fn) { return setTimeout(fn, 200); })(qrTick);
@@ -1576,11 +1666,11 @@
           if (!qrOverlayOpen()) return;
           var name = err && err.name;
           if (name === 'NotAllowedError' || name === 'SecurityError') {
-            qrStatus('Camera access is blocked — allow the camera for this site, or use a photo instead.');
+            qrStatus(tr('Camera access is blocked — allow the camera for this site, or use a photo instead.', 'main'));
           } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-            qrStatus('No camera was found on this device — use a photo instead.');
+            qrStatus(tr('No camera was found on this device — use a photo instead.', 'main'));
           } else {
-            qrStatus('The camera couldn’t start — use a photo instead.');
+            qrStatus(tr('The camera couldn’t start — use a photo instead.', 'main'));
           }
         });
     });
@@ -1590,11 +1680,11 @@
     if (!files.length) return;
     var file = files[0];
     ev.target.value = '';
-    qrStatus('Reading the photo…');
+    qrStatus(tr('Reading the photo…', 'main'));
     ensureJsQr().then(function (ok) {
       if (!qrOverlayOpen()) return;
       if (!ok) {
-        qrStatus('Couldn’t load the QR reader — reload the app and try again.');
+        qrStatus(tr('Couldn’t load the QR reader — reload the app and try again.', 'main'));
         return;
       }
       readQrPhoto(file);
@@ -1602,7 +1692,7 @@
   }
   function readQrPhoto(file) {
     if (typeof FileReader === 'undefined' || typeof Image === 'undefined') {
-      qrStatus('Photos can’t be read on this device — use the camera instead.');
+      qrStatus(tr('Photos can’t be read on this device — use the camera instead.', 'main'));
       return;
     }
     var reader = new FileReader();
@@ -1633,11 +1723,11 @@
   }
   function showQrNoCode() {
     showModal({
-      title: 'No QR code found',
-      message: 'There’s no readable project QR code in that photo. Try a clearer photo, or point the camera at the code.',
+      title: tr('No QR code found', 'main'),
+      message: tr('There’s no readable project QR code in that photo. Try a clearer photo, or point the camera at the code.', 'main'),
       buttons: [
-        { label: 'Try again', primary: true, onClick: function () { startQrScanner(); } },
-        { label: 'Cancel' }
+        { label: tr('Try again', 'main'), primary: true, onClick: function () { startQrScanner(); } },
+        { label: tr('Cancel', 'main') }
       ]
     });
   }
@@ -1646,32 +1736,31 @@
     var res = M.decodeProjectCode(text);
     if (res.error) {
       showModal({
-        title: 'Invalid project',
-        message: 'This QR code isn’t a JeansMixing project. Error code: ' + res.error +
-          ' — send that code to Nova and she’ll take a look.',
+        title: tr('Invalid project', 'main'),
+        message: tr('This QR code isn’t a JeansMixing project. Error code: {code} — send that code to Nova and she’ll take a look.', 'main', { code: res.error }),
         buttons: [
-          { label: 'Try again', primary: true, onClick: function () { startQrScanner(); } },
-          { label: 'Cancel' }
+          { label: tr('Try again', 'main'), primary: true, onClick: function () { startQrScanner(); } },
+          { label: tr('Cancel', 'main') }
         ]
       });
       return;
     }
     var total = res.entries.reduce(function (s, e) { return s + e.qty; }, 0);
-    var shown = res.entries.slice(0, 8).map(function (e) { return M.prettySize(e); });
-    if (res.entries.length > 8) shown.push('and ' + (res.entries.length - 8) + ' more');
+    var shown = res.entries.slice(0, 8).map(function (e) { return sizeLabel(e); });
+    if (res.entries.length > 8) shown.push(tr('and {n} more', 'main', { n: res.entries.length - 8 }));
     showModal({
-      title: 'Project scanned!',
-      message: res.entries.length + ' sizes, ' + total + ' pairs: ' + shown.join(', ') + '.',
+      title: tr('Project scanned!', 'main'),
+      message: tr(res.entries.length === 1 && total === 1 ? '{n} size, {total} pair: {sizes}.' : '{n} sizes, {total} pairs: {sizes}.', 'main', { n: res.entries.length, total: total, sizes: shown.join(', ') }),
       buttons: [
-        { label: 'Create project', primary: true, onClick: function () { createScannedProject(res.entries); } },
-        { label: 'Retry', onClick: function () { startQrScanner(); } }
+        { label: tr('Create project', 'main'), primary: true, onClick: function () { createScannedProject(res.entries); } },
+        { label: tr('Retry', 'main'), onClick: function () { startQrScanner(); } }
       ]
     });
   }
   /** A scanned project starts fresh and unlocked, at the review screen so
       the sizes can be checked before locking. */
   function createScannedProject(entries) {
-    var name = M.Store.uniqueName(projects, M.projectDisplayName(new Date()));
+    var name = M.Store.uniqueName(projects, localizedDateName(new Date(), 'main'));
     var p = M.Store.blankProject(name);
     p.mode = 'regular';
     p.pairsPerBox = settings.pairsPerBox;
@@ -1821,7 +1910,7 @@
         if (want === 'webgpu' && used === 'wasm') {
           // The scanner says so out loud when it falls back, so the
           // phone's engine is never a silent surprise.
-          toast('WebGPU isn\u2019t available on this phone \u2014 using WebAssembly instead.');
+          toast(tr('WebGPU isn\u2019t available on this phone \u2014 using WebAssembly instead.', 'main'));
         }
         return ocr;
       });
@@ -1846,9 +1935,7 @@
     /* A fresh scan (no pages read yet) drops any photos kept from an
        earlier session — "Scan next page" keeps them, it has pages. */
     if (textPages.length === 0) clearTextPhotos();
-    textStatus(textPages.length === 0
-      ? 'Tap Take photo to photograph page 1, or Scan from photo to pick one.'
-      : 'Tap Take photo to photograph page ' + textPageNo() + ', or Scan from photo to pick one.');
+    textStatus(tr('Tap Take photo to photograph page {n}, or Scan from photo to pick one.', 'main', { n: textPageNo() }));
     el('textOverlay').classList.add('open');
     setTextButtonsDisabled(false);
     armBackGuard();
@@ -1990,7 +2077,7 @@
   function runTextReadBlob(blob) {
     if (textReading) return;
     textReading = true;
-    textStatus('Reading page ' + textPageNo() + '… this takes a few seconds.');
+    textStatus(tr('Reading page {n}… this takes a few seconds.', 'main', { n: textPageNo() }));
     setTextButtonsDisabled(true);
     /* The page-2 wait popup (when it's the live surface) shows the
        same reading state the overlay would. */
@@ -2008,8 +2095,8 @@
          user chose it — a chosen WASM returning nothing means the
          photo really has no text. */
       if (items.length === 0 && paddleBackendUsed === 'webgpu' && settings.scanEngine !== 'wasm') {
-        textStatus('WebGPU saw nothing — reading again on WebAssembly…');
-        if (textWaitOpen) showTextWait(textPageNo(), 'WebGPU saw nothing — reading again on WebAssembly…');
+        textStatus(tr('WebGPU saw nothing — reading again on WebAssembly…', 'main'));
+        if (textWaitOpen) showTextWait(textPageNo(), tr('WebGPU saw nothing — reading again on WebAssembly…', 'main'));
         return createPaddleOcr('wasm').then(function (wasmOcr) {
           return wasmOcr.predict(blob);
         }).then(function (res2) {
@@ -2034,9 +2121,9 @@
            Retry instead of going silent. */
         showTextPageError(textPageNo(), e);
       } else if (e && e.message === 'paddle load failed') {
-        textStatus('Couldn’t load the text reader — reload the app and try again.');
+        textStatus(tr('Couldn’t load the text reader — reload the app and try again.', 'main'));
       } else {
-        textStatus('Couldn’t read that photo — try a clearer shot.');
+        textStatus(tr('Couldn’t read that photo — try a clearer shot.', 'main'));
       }
     });
   }
@@ -2050,7 +2137,7 @@
     return found === 0 || flagged > found;
   }
   function blurHint() {
-    return ' This looks blurry — tap Retry for a clearer shot, holding steady and tapping the sheet to focus.';
+    return ' ' + tr('This looks blurry — tap Retry for a clearer shot, holding steady and tapping the sheet to focus.', 'main');
   }
   /** Tilt correction for the text reader (Settings > Advanced settings >
       Modules > PaddleOCR): fit each page's row slope and aim the
@@ -2068,7 +2155,7 @@
     return (sizesSeen - found) >= 10;
   }
   function tiltHint() {
-    return ' The rows look tilted — hold the phone straight above the sheet and tap Retry for a clearer shot.';
+    return ' ' + tr('The rows look tilted — hold the phone straight above the sheet and tap Retry for a clearer shot.', 'main');
   }
 
   /** The page-2 wait popup: after "Scan next page" the popup stays up
@@ -2078,15 +2165,15 @@
   var textWaitOpen = false;
   var textRetryNote = ''; // 'wasm' | 'both-0' — set when a read retried on WASM, read by the next summary
   function textWaitCancelBtn() {
-    return { label: 'Cancel', onClick: function () { textWaitOpen = false; textPages = []; textQueuedFile = null; clearTextPhotos(); } };
+    return { label: tr('Cancel', 'main'), onClick: function () { textWaitOpen = false; textPages = []; textQueuedFile = null; clearTextPhotos(); } };
   }
   function textWaitTakePhotoBtn() {
-    return { label: 'Take photo', primary: true, onClick: function () { openTextCamera(); } };
+    return { label: tr('Take photo', 'main'), primary: true, onClick: function () { openTextCamera(); } };
   }
   function showTextWait(pageNo, message, buttons) {
     textWaitOpen = true;
     showModal({
-      title: 'Scanning page ' + pageNo + '…',
+      title: tr('Scanning page {n}…', 'main', { n: pageNo }),
       message: message,
       onDismiss: function () { textWaitOpen = false; textPages = []; textQueuedFile = null; clearTextPhotos(); },
       buttons: buttons || [textWaitCancelBtn()]
@@ -2094,15 +2181,15 @@
   }
   function setTextWaitReading(pageNo) {
     if (!textWaitOpen) return;
-    showTextWait(pageNo, 'Reading page ' + pageNo + '… this takes a few seconds.');
+    showTextWait(pageNo, tr('Reading page {n}… this takes a few seconds.', 'main', { n: pageNo }));
   }
   /** The retry note for the summary after a read: what happened, in
       one line, then cleared so the next read starts fresh. */
   function textRetrySuffix() {
     var n = textRetryNote;
     textRetryNote = '';
-    if (n === 'wasm') return ' WebGPU saw nothing on this photo, so it read again on WebAssembly.';
-    if (n === 'both-0') return ' Both processors saw nothing on this photo.';
+    if (n === 'wasm') return ' ' + tr('WebGPU saw nothing on this photo, so it read again on WebAssembly.', 'main');
+    if (n === 'both-0') return ' ' + tr('Both processors saw nothing on this photo.', 'main');
     return '';
   }
   /** A page-2 read failed: say so in a popup with a Retry (the same
@@ -2110,24 +2197,24 @@
   function showTextPageError(pageNo, e) {
     textWaitOpen = false;
     var detail = (e && e.message === 'paddle load failed')
-      ? 'The text reader couldn’t load — reload the app and try again.'
-      : 'The reader hit an error' + (e && e.message ? ' — ' + e.message : '') + '.';
+      ? tr('The text reader couldn’t load — reload the app and try again.', 'main')
+      : tr('The reader hit an error', 'main') + (e && e.message ? ' — ' + e.message : '') + '.';
     showModal({
-      title: 'Couldn’t read page ' + pageNo,
-      message: detail + ' Your first page is still saved — tap Retry to read this page again.',
+      title: tr('Couldn’t read page {n}', 'main', { n: pageNo }),
+      message: detail + ' ' + tr('Your first page is still saved — tap Retry to read this page again.', 'main'),
       onDismiss: function () { textPages = []; textQueuedFile = null; clearTextPhotos(); },
       buttons: [
         {
-          label: 'Retry', primary: true,
+          label: tr('Retry', 'main'), primary: true,
           onClick: function () {
             var file = textPagePhotos[textPages.length];
             if (!file) { startTextScanner(); return; }
-            showTextWait(pageNo, 'Reading page ' + pageNo + '… this takes a few seconds.');
+            showTextWait(pageNo, tr('Reading page {n}… this takes a few seconds.', 'main', { n: pageNo }));
             runTextReadBlob(file);
             return false;
           }
         },
-        { label: 'Cancel', onClick: function () { textPages = []; textQueuedFile = null; clearTextPhotos(); } }
+        { label: tr('Cancel', 'main'), onClick: function () { textPages = []; textQueuedFile = null; clearTextPhotos(); } }
       ]
     });
   }
@@ -2146,13 +2233,13 @@
     if (pageNo === 1) {
       var s = ScanParse.summarizePage(items, { tilt: tiltCorrectionOn() });
       var shown = s.sizes.slice(0, 8);
-      if (s.found > 8) shown.push('and ' + (s.found - 8) + ' more');
-      var summary = 'Page 1 read: ' + s.found + ' sizes, ' + s.total + ' pairs' +
-        (s.flagged ? ', ' + (s.flagged === 1 ? '1 row needs attention' : s.flagged + ' rows need attention') : '') +
+      if (s.found > 8) shown.push(tr('and {n} more', 'main', { n: s.found - 8 }));
+      var summary = tr(s.found === 1 && s.total === 1 ? 'Page 1 read: {found} size, {total} pair' : 'Page 1 read: {found} sizes, {total} pairs', 'main', { found: s.found, total: s.total }) +
+        (s.flagged ? ', ' + tr(s.flagged === 1 ? '1 row needs attention' : '{n} rows need attention', 'main', { n: s.flagged }) : '') +
         (shown.length ? ' — ' + shown.join(', ') + '.' : '.') +
         /* How much the engine actually saw, so a 0 tells us at once
            whether the engine saw nothing or the lookup lost the rows. */
-        ' Engine saw ' + items.length + ' text bits.' + textRetrySuffix();
+        ' ' + tr(items.length === 1 ? 'Engine saw 1 text bit.' : 'Engine saw {n} text bits.', 'main', { n: items.length }) + textRetrySuffix();
       if (looksBlurry(s.found, s.flagged)) summary += looksTilted(s.found, s.sizesSeen || 0) ? tiltHint() : blurHint();
       /* A second page picked with the first reads itself when page 1
          looks good — no extra tap. A blurry page 1 stops here instead,
@@ -2164,22 +2251,22 @@
         textQueuedFile = null;
         /* The overlay is closed by now, so the second read would run
            with no surface at all — keep the wait popup up for it. */
-        showTextWait(2, 'Reading page 2… this takes a few seconds.');
+        showTextWait(2, tr('Reading page {n}… this takes a few seconds.', 'main', { n: 2 }));
         readTextPhoto(next);
         return;
       }
       showModal({
-        title: 'Page 1 read',
+        title: tr('Page 1 read', 'main'),
         message: summary,
         onDismiss: function () { textPages = []; textQueuedFile = null; clearTextPhotos(); },
         buttons: [
           {
-            label: 'Scan next page', primary: true,
+            label: tr('Scan next page', 'main'), primary: true,
             onClick: function () {
               if (textQueuedFile) {
                 var next = textQueuedFile;
                 textQueuedFile = null;
-                showTextWait(2, 'Reading page 2… this takes a few seconds.');
+                showTextWait(2, tr('Reading page {n}… this takes a few seconds.', 'main', { n: 2 }));
                 readTextPhoto(next);
               } else {
                 /* The popup stays up saying "Scanning page 2…" while
@@ -2188,7 +2275,7 @@
                    nothing at all. The camera opens on this same tap,
                    so it's one less tap; backing out of the camera
                    leaves the popup with a Take photo button. */
-                showTextWait(2, 'Tap Take photo to photograph page 2.',
+                showTextWait(2, tr('Tap Take photo to photograph page 2.', 'main'),
                   [textWaitTakePhotoBtn(), textWaitCancelBtn()]);
                 openTextCamera();
               }
@@ -2196,9 +2283,9 @@
             }
           },
           {
-            label: 'Retry', onClick: function () { textPages.pop(); startTextScanner(); }
+            label: tr('Retry', 'main'), onClick: function () { textPages.pop(); startTextScanner(); }
           },
-          { label: 'Cancel', onClick: function () { textPages = []; textQueuedFile = null; clearTextPhotos(); } }
+          { label: tr('Cancel', 'main'), onClick: function () { textPages = []; textQueuedFile = null; clearTextPhotos(); } }
         ]
       });
       return;
@@ -2209,28 +2296,28 @@
     var bad = rows.length - ok;
     var total = rows.reduce(function (s, r) { return s + (r.qty || 0); }, 0);
     var shown2 = rows.filter(function (r) { return !r.flag; }).slice(0, 8).map(function (r) {
-      return M.displaySize(r.waist, r.length);
+      return displaySizeLabel(r.waist, r.length);
     });
-    if (ok > 8) shown2.push('and ' + (ok - 8) + ' more');
+    if (ok > 8) shown2.push(tr('and {n} more', 'main', { n: ok - 8 }));
     var bits = textPages.reduce(function (n, pg) { return n + ((pg || []).length); }, 0);
-    var bothMsg = 'Both pages read: ' + ok + ' sizes, ' + total + ' pairs' +
-      (bad ? ', ' + (bad === 1 ? '1 row needs attention' : bad + ' rows need attention') : '') +
+    var bothMsg = tr(ok === 1 && total === 1 ? 'Both pages read: {found} size, {total} pair' : 'Both pages read: {found} sizes, {total} pairs', 'main', { found: ok, total: total }) +
+      (bad ? ', ' + tr(bad === 1 ? '1 row needs attention' : '{n} rows need attention', 'main', { n: bad }) : '') +
       (shown2.length ? ' — ' + shown2.join(', ') + '.' : '.') +
-      ' Engine saw ' + bits + ' text bits.' + textRetrySuffix();
+      ' ' + tr(bits === 1 ? 'Engine saw 1 text bit.' : 'Engine saw {n} text bits.', 'main', { n: bits }) + textRetrySuffix();
     if (looksBlurry(ok, bad)) bothMsg += looksTilted(ok, merged.sizesSeen || 0) ? tiltHint() : blurHint();
     showModal({
-      title: 'Both pages read',
+      title: tr('Both pages read', 'main'),
       message: bothMsg,
       onDismiss: function () { textPages = []; clearTextPhotos(); },
       buttons: [
         {
-          label: 'Review sizes', primary: true,
+          label: tr('Review sizes', 'main'), primary: true,
           onClick: function () { return createTextProject(); }
         },
         {
-          label: 'Retry', onClick: function () { textPages.pop(); startTextScanner(); }
+          label: tr('Retry', 'main'), onClick: function () { textPages.pop(); startTextScanner(); }
         },
-        { label: 'Cancel', onClick: function () { textPages = []; clearTextPhotos(); } }
+        { label: tr('Cancel', 'main'), onClick: function () { textPages = []; clearTextPhotos(); } }
       ]
     });
   }
@@ -2270,25 +2357,20 @@
       arrival check. */
   function showDivisibilityWarning(total, cap) {
     showModal({
-      title: "Something's wrong",
-      message: 'The total is ' + total + ' pairs, which isn\'t divisible by ' + cap + '. ' +
-               'Check your quantities and try again.',
-      buttons: [{ label: 'OK', primary: true }]
+      title: tr("Something's wrong", 'main'),
+      message: tr("The total is {total} pairs, which isn't divisible by {cap}. Check your quantities and try again.", 'main', { total: total, cap: cap }),
+      buttons: [{ label: tr('OK', 'main'), primary: true }]
     });
   }
 
   function showScanChooser() {
     showModal({
-      title: 'Scan sizes',
-      message: 'Take a photo of one page of the printed sheet, or choose photos. ' +
-        'After each photo you place four corner dots on the sheet and see ' +
-        'the straightened page before it is read. ' +
-        'You can add more pages after each scan. ' +
-        'Photos are read on this phone and discarded right after \u2014 nothing is saved or uploaded.',
+      title: tr('Scan sizes', 'main'),
+      message: tr('Take a photo of one page of the printed sheet, or choose photos. After each photo you place four corner dots on the sheet and see the straightened page before it is read. You can add more pages after each scan. Photos are read on this phone and discarded right after — nothing is saved or uploaded.', 'main'),
       buttons: [
-        { label: 'Take photo', primary: true, onClick: function () { pickScanFile(true); } },
-        { label: 'Choose photo', onClick: function () { pickScanFile(false); } },
-        { label: 'Cancel' }
+        { label: tr('Take photo', 'main'), primary: true, onClick: function () { pickScanFile(true); } },
+        { label: tr('Choose photo', 'main'), onClick: function () { pickScanFile(false); } },
+        { label: tr('Cancel', 'main') }
       ]
     });
   }
@@ -2340,7 +2422,7 @@
   }
 
   function runScan(canvas, label) {
-    showScan('Loading text reader…', 0);
+    showScan(tr('Loading text reader…', 'main'), 0);
     function recognize() { return scanWorker.recognize(canvas); }
     if (scanWorker) return recognize();
     return ensureScanLib().then(function () {
@@ -2349,7 +2431,7 @@
           if (m.status === 'recognizing text') {
             showScan(label + ' ' + Math.round((m.progress || 0) * 100) + '%', Math.round((m.progress || 0) * 100));
           } else {
-            showScan('Loading text reader…', 0);
+            showScan(tr('Loading text reader…', 'main'), 0);
           }
         }
       });
@@ -2366,25 +2448,25 @@
   function handleScanFiles(files) {
     if (!files.length) return;
     if (!window.ScanParse) {
-      toast('Scanner is not loaded \u2014 reload the app and try again');
+      toast(tr('Scanner is not loaded \u2014 reload the app and try again', 'main'));
       return;
     }
-    showScan('Preparing photo…', 0);
+    showScan(tr('Preparing photo…', 'main'), 0);
     var chain = Promise.resolve();
     files.forEach(function (file, idx) {
       chain = chain.then(function () {
         if (!file.type || file.type.indexOf('image/') !== 0) {
           throw new Error('not an image');
         }
-        showScan('Preparing photo…', 0);
+        showScan(tr('Preparing photo…', 'main'), 0);
         return downscaleImage(file).then(function (canvas) {
           // Every photo, camera or upload, goes through the corner crop
           // first: alex places the four dots, sees the straightened page,
           // and only then does the reader run.
           return cropStep(canvas);
         }).then(function (canvas) {
-          var label = files.length === 1 ? 'Reading your sheet'
-            : 'Reading page ' + (idx + 1) + ' of ' + files.length;
+          var label = files.length === 1 ? tr('Reading your sheet', 'main')
+            : tr('Reading page {n} of {total}', 'main', { n: idx + 1, total: files.length });
           return runScan(canvas, label);
         }).then(function (result) {
           // The file, canvas and OCR result go out of scope here: discarded.
@@ -2414,12 +2496,10 @@
         scanWorker = null;
       }
       showModal({
-        title: 'Scan failed',
-        message: 'Could not read that photo. The first scan needs an internet ' +
-          'connection (to download the text reader), and a clear, straight ' +
-          'photo of the printed sheet works best.',
+        title: tr('Scan failed', 'main'),
+        message: tr('Could not read that photo. The first scan needs an internet connection (to download the text reader), and a clear, straight photo of the printed sheet works best.', 'main'),
         buttons: [{
-          label: 'OK', primary: true, onClick: function () {
+          label: tr('OK', 'main'), primary: true, onClick: function () {
             if (scanPages.length) { showPageModal(); return false; }
           }
         }]
@@ -2437,15 +2517,16 @@
     var ok = rows.filter(function (r) { return !r.flag; }).length;
     var bad = rows.length - ok;
     showModal({
-      title: 'Scanned so far',
-      message: ok + ' sizes found' + (bad ? ', ' + bad + ' row' + (bad === 1 ? '' : 's') + ' need attention' : '') +
-        '. You can scan another page or review the list.',
+      title: tr('Scanned so far', 'main'),
+      message: tr(ok === 1 ? '{found} size found' : '{found} sizes found', 'main', { found: ok }) +
+        (bad ? ', ' + tr(bad === 1 ? '1 row needs attention' : '{n} rows need attention', 'main', { n: bad }) : '') +
+        '. ' + tr('You can scan another page or review the list.', 'main'),
       buttons: [
         // importScan returns true when it opened its own modal (which the
         // auto-close must not kill) and false when it navigated to review.
-        { label: 'Review sizes', primary: true, onClick: function () { return importScan(merged) ? false : undefined; } },
-        { label: 'Scan another page', onClick: function () { showScanChooser(); return false; } },
-        { label: 'Cancel scan', onClick: function () { scanPages = []; } }
+        { label: tr('Review sizes', 'main'), primary: true, onClick: function () { return importScan(merged) ? false : undefined; } },
+        { label: tr('Scan another page', 'main'), onClick: function () { showScanChooser(); return false; } },
+        { label: tr('Cancel scan', 'main'), onClick: function () { scanPages = []; } }
       ]
     });
   }
@@ -2465,9 +2546,9 @@
     var bad = rows.length - ok;
     if (rows.length === 0) {
       showModal({
-        title: 'Nothing found',
-        message: 'No size rows were found in that photo. Try a clearer, straighter photo of the printed sheet.',
-        buttons: [{ label: 'OK', primary: true }]
+        title: tr('Nothing found', 'main'),
+        message: tr('No size rows were found in that photo. Try a clearer, straighter photo of the printed sheet.', 'main'),
+        buttons: [{ label: tr('OK', 'main'), primary: true }]
       });
       return true;
     }
@@ -2498,9 +2579,9 @@
          crop preview); everything else lands on the list as before. */
       if (opts.singleReview) showSizeReview(0); else showListReview(false);
       if (bad > 0) {
-        toast('Scanned ' + ok + ' sizes \u2014 ' + bad + ' row' + (bad === 1 ? '' : 's') + ' need attention');
+        toast(tr(bad === 1 ? 'Scanned {found} sizes — 1 row needs attention' : 'Scanned {found} sizes — {bad} rows need attention', 'main', { found: ok, bad: bad }));
       } else {
-        toast('Scanned ' + ok + ' sizes \u2014 check them over');
+        toast(tr('Scanned {found} sizes — check them over', 'main', { found: ok }));
       }
       /* The arrival check (a non-divisible total warns) runs once the
          import actually lands — after the "Replace sizes?" tap, when
@@ -2513,12 +2594,12 @@
     }
     if (p.entries.length > 0) {
       showModal({
-        title: 'Replace sizes?',
-        message: 'This project already has ' + p.entries.length + ' sizes. Replace them with the scanned list?',
+        title: tr('Replace sizes?', 'main'),
+        message: tr(p.entries.length === 1 ? 'This project already has 1 size. Replace them with the scanned list?' : 'This project already has {n} sizes. Replace them with the scanned list?', 'main', { n: p.entries.length }),
         rowButtons: true,
         buttons: [
-          { label: 'Replace', primary: true, onClick: doImport },
-          { label: 'Cancel' }
+          { label: tr('Replace', 'main'), primary: true, onClick: doImport },
+          { label: tr('Cancel', 'main') }
         ]
       });
       return true;
@@ -2542,7 +2623,7 @@
       row.className = 'trow' + (pos % 2 === 1 ? ' alt' : '');
       var sz = document.createElement('div');
       sz.className = 'sz';
-      sz.textContent = M.displaySize(e.waist, e.length);
+      sz.textContent = displaySizeLabel(e.waist, e.length);
       var q = document.createElement('div');
       q.className = 'q';
       var live = M.placeTarget(p, pos);
@@ -2567,7 +2648,7 @@
     // size's count but never the order total (or the box count).
     var total = origTotal(p);
     var cap = (p.pairsPerBox > 0) ? p.pairsPerBox : M.BOX_CAPACITY;
-    el('lockedTotal').textContent = total + ' pairs \u2192 ' + (total / cap) + ' boxes';
+    el('lockedTotal').textContent = tr((total / cap) === 1 ? '{total} pairs → {boxes} box' : '{total} pairs → {boxes} boxes', 'main', { total: total, boxes: total / cap });
 
     // Per-box contents live under the ☰ Boxes menu once placing begins.
   }
@@ -2631,8 +2712,8 @@
     var placed = r.placedPerSize[current];
     var needed = placeNeeded(p, current);
 
-    el('placingSubtitle').textContent = p.name + ' \u2022 Size ' + (current + 1) + ' of ' + p.entries.length;
-    el('sizeBig').textContent = M.prettySize(e);
+    el('placingSubtitle').textContent = tr('{project} • Size {n} of {total}', 'main', { project: p.name, n: current + 1, total: p.entries.length });
+    el('sizeBig').textContent = sizeLabel(e);
     // Blue-filled when this is the size actually being placed; outline
     // when it's a preview (or a finished size being looked back at).
     el('sizeBig').classList.toggle('current', current === firstOpenSize(p));
@@ -2664,25 +2745,34 @@
       }
       return ys;
     }
+    function placedParts(leftCount) {
+      var key = placed === 1
+        ? (leftCount === 1 ? '1 out of {needed} placed (1 left)' : '1 out of {needed} placed ({left} left)')
+        : (leftCount === 1 ? '{placed} out of {needed} placed (1 left)' : '{placed} out of {needed} placed ({left} left)');
+      return tr(key, 'main', { placed: placed, needed: '\u0001', left: leftCount }).split('\u0001');
+    }
     if (placed > needed) {
+      var overParts = placedParts(left);
       var s = document.createElement('span');
       s.className = 'over';
       s.textContent = placed;
       pv.appendChild(s);
-      pv.appendChild(document.createTextNode(' out of '));
+      pv.appendChild(document.createTextNode(overParts[0].slice(String(placed).length)));
       pv.appendChild(yNode());
-      pv.appendChild(document.createTextNode(' placed (' + left + ' left)'));
+      pv.appendChild(document.createTextNode(overParts[1]));
     } else if (placed < needed && p.doneSizes.indexOf(current) >= 0) {
+      var shortParts = placedParts(0);
       var ss = document.createElement('span');
       ss.className = 'short';
-      ss.appendChild(document.createTextNode(placed + ' out of '));
+      ss.appendChild(document.createTextNode(shortParts[0]));
       ss.appendChild(yNode());
-      ss.appendChild(document.createTextNode(' placed (0 left)'));
+      ss.appendChild(document.createTextNode(shortParts[1]));
       pv.appendChild(ss);
     } else {
-      pv.appendChild(document.createTextNode(placed + ' out of '));
+      var parts = placedParts(left);
+      pv.appendChild(document.createTextNode(parts[0]));
       pv.appendChild(yNode());
-      pv.appendChild(document.createTextNode(' placed (' + left + ' left)'));
+      pv.appendChild(document.createTextNode(parts[1]));
     }
 
     // Bundle/layer slot of the upcoming placement (next box in line).
@@ -2707,23 +2797,23 @@
     // Preview mode: looking ahead at a size past the first unfinished one.
     // The flip cue's reserved space shows "(preview)" instead — no layout shift.
     if (current > firstOpenSize(p)) {
-      blv.textContent = 'layer ' + (inNext + 1) + ', box ' + boxNo + pctTxt;
-      fc.textContent = '(preview)';
+      blv.textContent = tr('layer {n}, box {box}', 'main', { n: inNext + 1, box: boxNo }) + pctTxt;
+      fc.textContent = tr('(preview)', 'main');
       fc.style.visibility = 'visible';
     } else if (!pFlip) {
-      blv.textContent = 'layer ' + (inNext + 1) + ', box ' + boxNo + pctTxt;
-      fc.textContent = '\uD83D\uDD04 flip after this pair';
+      blv.textContent = tr('layer {n}, box {box}', 'main', { n: inNext + 1, box: boxNo }) + pctTxt;
+      fc.textContent = tr('🔄 flip after this pair', 'main');
       fc.style.visibility = 'hidden';
     } else {
       var slot = bundleSlot(inNext, pBundles);
-      fc.textContent = '\uD83D\uDD04 flip after this pair';
+      fc.textContent = tr('🔄 flip after this pair', 'main');
       if (!slot) {
-        blv.textContent = 'layer ' + (inNext + 1) + ', box ' + boxNo + pctTxt;
+        blv.textContent = tr('layer {n}, box {box}', 'main', { n: inNext + 1, box: boxNo }) + pctTxt;
         fc.style.visibility = 'hidden';
       } else {
         blv.textContent = (slot.layers === 1
-          ? slot.name + ', box ' + boxNo
-          : slot.name + ', layer ' + slot.layer + ', box ' + boxNo) + pctTxt;
+          ? tr('{bundle}, box {box}', 'main', { bundle: bundleDisplayName(slot.name, 'main'), box: boxNo })
+          : tr('{bundle}, layer {layer}, box {box}', 'main', { bundle: bundleDisplayName(slot.name, 'main'), layer: slot.layer, box: boxNo })) + pctTxt;
         fc.style.visibility = (slot.lastLayer && !slot.isLast) ? 'visible' : 'hidden';
       }
     }
@@ -2741,7 +2831,7 @@
     el('placeDone').style.display = reviewing ? 'none' : '';
     el('staplingBtn').style.display = reviewing ? 'none' : '';
     el('paceLine').style.display = reviewing ? 'none' : '';
-    el('placingBack').textContent = reviewing ? '\u2190 Back' : '\u2190 Project';
+    el('placingBack').textContent = reviewing ? tr('← Back', 'main') : tr('← Project', 'main');
 
     renderTimeline(p);
     renderPace();
@@ -2758,6 +2848,11 @@
   }
   function formatClock(t) {
     var d = new Date(t);
+    if (spanishOn('main')) {
+      try {
+        return new Intl.DateTimeFormat(localeFor('main'), { hour: 'numeric', minute: '2-digit' }).format(d);
+      } catch (e) {}
+    }
     var h = d.getHours(), m = d.getMinutes();
     var ap = h >= 12 ? 'pm' : 'am';
     h = h % 12; if (h === 0) h = 12;
@@ -2769,7 +2864,7 @@
     var p = activeProject();
     var tm = p ? pullTiming(p) : null;
     if (!tm) {
-      line.textContent = '(0:00:00) Place the first pair to start the clock.';
+      line.textContent = '(0:00:00) ' + tr('Place the first pair to start the clock.', 'main');
       return;
     }
     var now = Date.now();
@@ -2781,8 +2876,8 @@
     var left = Math.max(0, total - tm.pairs);
     var eta = now;
     if (tm.pairs > 0 && left > 0) eta = now + Math.round(left * elapsed / tm.pairs);
-    line.textContent = '(' + formatElapsed(elapsed) + ') Started at ' + formatClock(tm.first) +
-      ', estimated completion time is ' + formatClock(eta) + '.';
+    line.textContent = '(' + formatElapsed(elapsed) + ') ' +
+      tr('Started at {time}, estimated completion time is {eta}.', 'main', { time: formatClock(tm.first), eta: formatClock(eta) });
   }
   function updatePaceTimer() {
     if (paceTimer) { clearInterval(paceTimer); paceTimer = null; }
@@ -2813,7 +2908,7 @@
       row.className = 'trow' + (i % 2 === 1 ? ' alt' : '');
       var sz = document.createElement('div');
       sz.className = 'sz';
-      sz.textContent = M.prettySize(e);
+      sz.textContent = sizeLabel(e);
       var q = document.createElement('div');
       q.className = 'q';
       q.textContent = r.placedPerSize[i] + ' / ' + e.qty;
@@ -2825,7 +2920,7 @@
     // Frozen denominator: a rollover moves a pair between sizes, it never
     // adds one — so the end total stays e.g. 100/100, never 100/101.
     var sumQty = origTotal(p);
-    el('completeTotal').textContent = sumPlaced + ' / ' + sumQty + ' pairs placed';
+    el('completeTotal').textContent = tr(sumQty === 1 ? '{placed} / {total} pair placed' : '{placed} / {total} pairs placed', 'main', { placed: sumPlaced, total: sumQty });
     // Leaderboard score: recorded once per project, from the placing log
     // (first pair to last pair, minus the set-and-forget breaks).
     var rec = p.scoreId ? null : recordScore(p);
@@ -2835,18 +2930,18 @@
     }
     var rateEl = el('completeRate');
     if (entry) {
-      rateEl.textContent = entry.rate.toFixed(2) + ' jeans/min • ' + fmtDuration(entry.minutes);
+      rateEl.textContent = entry.rate.toFixed(2) + ' jeans/min • ' + fmtDuration(entry.minutes, 'main');
       rateEl.style.display = '';
     } else {
       rateEl.style.display = 'none';
     }
     if (rec && rec.madeTop10) {
       showModal({
-        title: 'New leaderboard score!',
-        message: 'You placed ' + rec.entry.rate.toFixed(2) + ' jeans/min — that\'s #' + rec.rank + ' on the leaderboard!',
+        title: tr('New leaderboard score!', 'main'),
+        message: tr("You placed {rate} jeans/min — that's #{rank} on the leaderboard!", 'main', { rate: rec.entry.rate.toFixed(2), rank: rec.rank }),
         buttons: [
-          { label: 'View leaderboard', primary: true, onClick: function () { showLeaderboard('complete'); } },
-          { label: 'Nice' }
+          { label: tr('View leaderboard', 'main'), primary: true, onClick: function () { showLeaderboard('complete'); } },
+          { label: tr('Nice', 'main') }
         ]
       });
     }
@@ -2860,7 +2955,7 @@
     if (!list.length) {
       var none = document.createElement('div');
       none.className = 'sub';
-      none.textContent = 'No breaks — the score uses the full pull time.';
+      none.textContent = tr('No breaks — the score uses the full pull time.', 'app');
       wrap.appendChild(none);
     }
     list.forEach(function (b, i) {
@@ -2885,6 +2980,7 @@
       var del = document.createElement('button');
       del.className = 'del danger';
       del.textContent = '✕';
+      del.setAttribute('aria-label', tr('Delete break', 'app'));
       del.onclick = function () {
         list.splice(i, 1);
         commit();
@@ -2905,7 +3001,7 @@
     if (toMins(b.end) <= toMins(b.start)) {
       b[which] = old;
       rerender();
-      toast('A break has to end after it starts');
+      toast(tr('A break has to end after it starts', 'app'));
       return;
     }
     commit();
@@ -2928,7 +3024,7 @@
     if (!list.length) {
       var d = document.createElement('div');
       d.className = 'sub';
-      d.textContent = 'No scores yet — finish a regular pull to set your first time!';
+      d.textContent = tr('No scores yet — finish a regular pull to set your first time!', 'app');
       rows.appendChild(d);
       return;
     }
@@ -2943,26 +3039,27 @@
       r.textContent = '#' + (i + 1) + '  ' + s.rate.toFixed(2) + ' jeans/min';
       var sub = document.createElement('div');
       sub.className = 'sub';
-      sub.textContent = M.projectDisplayName(new Date(s.date)) + ' • ' + s.pairs + ' pairs';
+      sub.textContent = tr(s.pairs === 1 ? '{date} • 1 pair' : '{date} • {pairs} pairs', 'app', { date: localizedDateName(new Date(s.date), 'app'), pairs: s.pairs });
       main.appendChild(r);
       main.appendChild(sub);
       var del = document.createElement('button');
       del.className = 'del danger';
       del.textContent = '✕';
+      del.setAttribute('aria-label', tr('Delete score', 'app'));
       del.onclick = function (ev) {
         ev.stopPropagation();
         showModal({
-          title: 'Delete score?',
-          message: 'Delete this ' + s.rate.toFixed(2) + ' jeans/min score from ' + M.projectDisplayName(new Date(s.date)) + '?',
+          title: tr('Delete score?', 'app'),
+          message: tr('Delete this {rate} jeans/min score from {date}?', 'app', { rate: s.rate.toFixed(2), date: localizedDateName(new Date(s.date), 'app') }),
           rowButtons: true,
           buttons: [
             {
-              label: 'Delete', danger: true, onClick: function () {
+              label: tr('Delete', 'app'), danger: true, onClick: function () {
                 saveLeaderboard(loadLeaderboard().filter(function (x) { return x.id !== s.id; }));
                 renderLeaderboard();
               }
             },
-            { label: 'Cancel' }
+            { label: tr('Cancel', 'app') }
           ]
         });
       };
@@ -2975,11 +3072,11 @@
   /** Share app: a fullscreen QR code that opens the site straight away. */
   function showSharePopup() {
     showModal({
-      title: 'Share JeansMixing',
+      title: tr('Share JeansMixing', 'app'),
       htmlMessage: '<div class="qr-wrap"><img src="assets/share-qr.png?v=web-' + APP_VERSION +
-        '" alt="QR code — scan to open JeansMixing"></div>' +
-        '<div class="msg">Scan the code to open the app, then install it from your browser if you want it on your home screen.</div>',
-      buttons: [{ label: 'Close', primary: true }]
+        '" alt="' + tr('QR code — scan to open JeansMixing', 'app') + '"></div>' +
+        '<div class="msg">' + tr('Scan the code to open the app, then install it from your browser if you want it on your home screen.', 'app') + '</div>',
+      buttons: [{ label: tr('Close', 'app'), primary: true }]
     });
     el('modalBox').classList.add('qr-full');
   }
@@ -3027,9 +3124,9 @@
     var code = M.encodeProjectCode(p);
     var total = p.entries.reduce(function (s, e) { return s + e.qty; }, 0);
     showModal({
-      title: 'Share project',
-      message: p.entries.length + ' sizes, ' + total + ' pairs — scan it from another phone to copy this project.',
-      buttons: [{ label: 'Close', primary: true }]
+      title: tr('Share project', 'app'),
+      message: tr('{sizes} sizes, {pairs} pairs — scan it from another phone to copy this project.', 'app', { sizes: p.entries.length, pairs: total }),
+      buttons: [{ label: tr('Close', 'app'), primary: true }]
     });
     el('modalBox').classList.add('qr-full');
     var box = el('modalBox');
@@ -3037,18 +3134,18 @@
     wrap.className = 'qr-wrap';
     var wait = document.createElement('div');
     wait.className = 'msg';
-    wait.textContent = 'Generating the QR code…';
+    wait.textContent = tr('Generating the QR code…', 'app');
     wrap.appendChild(wait);
     var btns = box.querySelector('.mbtns');
     if (btns) box.insertBefore(wrap, btns);
     else box.appendChild(wrap);
     if (code.length > 2300) {
-      wait.textContent = 'Too many sizes to fit in one QR code — split the project up first.';
+      wait.textContent = tr('Too many sizes to fit in one QR code — split the project up first.', 'app');
       return;
     }
     ensureQrGen().then(function (ok) {
       if (!ok) {
-        wait.textContent = 'Couldn’t load the QR maker — check your connection and try again.';
+        wait.textContent = tr('Couldn’t load the QR maker — check your connection and try again.', 'app');
         return;
       }
       try {
@@ -3057,11 +3154,11 @@
         qr.make();
         var img = document.createElement('img');
         img.src = qr.createDataURL(6, 8);
-        img.alt = 'QR code for ' + p.name;
+        img.alt = tr('QR code for {name}', 'app', { name: p.name });
         wrap.innerHTML = '';
         wrap.appendChild(img);
       } catch (e) {
-        wait.textContent = 'Couldn’t make the QR code — this project is too big to fit in one.';
+        wait.textContent = tr('Couldn’t make the QR code — this project is too big to fit in one.', 'app');
       }
     });
   }
@@ -3073,17 +3170,17 @@
       return { start: b.start, end: b.end };
     });
     showModal({
-      title: 'Breaks for this pull',
-      message: 'Adjust the breaks for this pull only — the score updates to match. Leave it empty if you skipped your breaks.',
+      title: tr('Breaks for this pull', 'app'),
+      message: tr('Adjust the breaks for this pull only — the score updates to match. Leave it empty if you skipped your breaks.', 'app'),
       buttons: [
         {
-          label: 'Save', primary: true, onClick: function () {
+          label: tr('Save', 'app'), primary: true, onClick: function () {
             p.breaks = editing;
             persist();
             refreshScore(p);
           }
         },
-        { label: 'Cancel' }
+        { label: tr('Cancel', 'app') }
       ]
     });
     var box = el('modalBox');
@@ -3093,9 +3190,9 @@
     if (btns) box.insertBefore(wrap, btns);
     else box.appendChild(wrap);
     var add = document.createElement('button');
-    add.textContent = '+ Add break';
+    add.textContent = tr('+ Add break', 'app');
     add.onclick = function () {
-      if (editing.length >= 6) { toast('Six breaks is plenty for one day'); return; }
+      if (editing.length >= 6) { toast(tr('Six breaks is plenty for one day', 'app')); return; }
       editing.push({ start: '12:00', end: '12:15' });
       renderBreakRowsInto(wrap, editing, function () {});
     };
@@ -3138,39 +3235,38 @@
   function warnAhead(n) {
     var p = activeProject();
     showModal({
-      title: 'Too far ahead?',
-      message: 'There are unfinished sizes before ' + M.prettySize(p.entries[current]) +
-        '. Placing here might be a mistake.',
+      title: tr('Too far ahead?', 'main'),
+      message: tr('There are unfinished sizes before {size}. Placing here might be a mistake.', 'main', { size: sizeLabel(p.entries[current]) }),
       buttons: [
         {
-          label: 'Go to current size', primary: true, onClick: function () {
+          label: tr('Go to current size', 'main'), primary: true, onClick: function () {
             current = firstOpenSize(p); saveCurrent(); renderPlacing();
           }
         },
         {
-          label: 'Override', onClick: function () {
+          label: tr('Override', 'main'), onClick: function () {
             p.aheadOk = p.aheadOk || {};
             p.aheadOk[current] = true;
             persist();
             onAdd(n);
           }
         },
-        { label: 'Cancel' }
+        { label: tr('Cancel', 'main') }
       ]
     });
-    var btn = findModalButton('Override');
+    var btn = findModalButton(tr('Override', 'main'));
     if (!btn) return;
     btn.disabled = true;
     var left = 5;
-    btn.textContent = 'Override (' + left + ')';
+    btn.textContent = tr('Override ({seconds})', 'main', { seconds: left });
     var iv = setInterval(function () {
       left--;
       if (left <= 0) {
         clearInterval(iv);
         btn.disabled = false;
-        btn.textContent = 'Override';
+        btn.textContent = tr('Override', 'main');
       } else {
-        btn.textContent = 'Override (' + left + ')';
+        btn.textContent = tr('Override ({seconds})', 'main', { seconds: left });
       }
     }, 1000);
   }
@@ -3188,7 +3284,7 @@
     var now = Date.now();
     var lastBox = (r.nextBox + actual - 1) % M.boxes(p) + 1;
     p.placingEvents.push({ size: current, count: actual, t: now });
-    p.timeline.push({ size: current, t: now, text: '+' + actual + ' \u2014 Box ' + lastBox });
+    p.timeline.push({ size: current, t: now, text: tr('+{count} — Box {box}', 'main', { count: actual, box: lastBox }) });
     persist();
     renderPlacing();
   }
@@ -3219,16 +3315,15 @@
       // Undoing a Done: revert the quantity transfer into the next size AND
       // reopen the size it came from, so the pair of changes can never drift
       // apart. The SOURCE size reopens — which may not be the viewed one.
-      var tr = removed.qtyTransfer;
-      var beforeQty = p.entries[tr.idx].qty;
-      p.entries[tr.idx].qty -= tr.delta;
+      var transfer = removed.qtyTransfer;
+      var beforeQty = p.entries[transfer.idx].qty;
+      p.entries[transfer.idx].qty -= transfer.delta;
       p.doneSizes = p.doneSizes.filter(function (i) { return i !== removed.size; });
       if (p.shortOk) delete p.shortOk[removed.size];
       p.timeline.push({ size: removed.size, t: Date.now(),
-        text: 'undo transfer (' + M.prettySize(p.entries[tr.idx]) + ' back to ' +
-          p.entries[tr.idx].qty + ')' });
-      p.timeline.push({ size: tr.idx, t: Date.now(),
-        text: 'changed total count from ' + beforeQty + ' back to ' + p.entries[tr.idx].qty });
+        text: tr('undo transfer ({size} back to {qty})', 'main', { size: sizeLabel(p.entries[transfer.idx]), qty: p.entries[transfer.idx].qty }) });
+      p.timeline.push({ size: transfer.idx, t: Date.now(),
+        text: tr('changed total count from {old} back to {new}', 'main', { old: beforeQty, new: p.entries[transfer.idx].qty }) });
     } else if (removed.anySizeCreated != null) {
       // Undoing a shortfall that created the Any Size catch-all: remove the
       // size itself and reopen the size the shortfall came from.
@@ -3242,20 +3337,20 @@
       if (p.shortOk) delete p.shortOk[removed.size];
       if (current === createdIdx) { current = removed.size; saveCurrent(); }
       p.timeline.push({ size: removed.size, t: Date.now(),
-        text: 'undo transfer (Any Size removed)' });
+        text: tr('undo transfer (Any Size removed)', 'main') });
     } else if (typeof removed.prepDelta === 'number') {
       // Undoing a preparation recorded with nowhere to roll: the event
       // itself was the whole change, so removing it restores the count.
       var backTo = M.placeTarget(p, removed.size);
       p.timeline.push({ size: removed.size, t: Date.now(),
-        text: 'undo preparation (' + M.prettySize(p.entries[removed.size]) + ' back to ' + backTo + ')' });
+        text: tr('undo preparation ({size} back to {qty})', 'main', { size: sizeLabel(p.entries[removed.size]), qty: backTo }) });
     } else {
       // Name the box the dealing has stepped back to: the box holding the
       // most recent remaining pair (the undone pair's predecessor).
       var rr = M.replay(p), nb = M.boxes(p), boxTxt = '';
-      if (nb > 0) boxTxt = ', now at box ' + (((rr.nextBox - 1) % nb + nb) % nb + 1);
+      if (nb > 0) boxTxt = tr(', now at box {box}', 'main', { box: (((rr.nextBox - 1) % nb + nb) % nb + 1) });
       p.timeline.push({ size: current, t: Date.now(),
-        text: 'undo +' + removed.count + boxTxt });
+        text: tr('undo +{count}', 'main', { count: removed.count }) + boxTxt });
       syncDone(p);
     }
     persist();
@@ -3339,7 +3434,7 @@
     p.placingEvents.push({ size: fromIdx, count: 0, t: Date.now(),
       qtyTransfer: { idx: targetIdx, delta: delta } });
     p.timeline.push({ size: targetIdx, t: Date.now(),
-      text: 'changed total count from ' + oldQty + ' to ' + p.entries[targetIdx].qty });
+      text: tr('changed total count from {old} to {new}', 'main', { old: oldQty, new: p.entries[targetIdx].qty }) });
   }
 
   /** On Done, carry the box forward: if the size we're moving to has no
@@ -3352,9 +3447,9 @@
     for (var i = p.timeline.length - 1; i >= 0; i--) {
       var t = p.timeline[i];
       if (t.size !== fromIdx) continue;
-      var m = /Box (\d+)/.exec(t.text);
+      var m = /(?:Box|Caja) (\d+)/.exec(t.text);
       if (m) {
-        p.timeline.push({ size: toIdx, t: t.t, text: 'Box ' + m[1] });
+        p.timeline.push({ size: toIdx, t: t.t, text: tr('Box {n}', 'main', { n: m[1] }) });
         return;
       }
     }
@@ -3406,8 +3501,12 @@
     return total;
   }
   /** "2h 35m" / "1h" / "45m". */
-  function fmtDuration(mins) {
+  function fmtDuration(mins, scope) {
     var m = Math.round(mins);
+    if (spanishOn(scope || 'main')) {
+      if (m < 60) return m + ' min';
+      return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+    }
     if (m < 60) return m + 'm';
     return Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '');
   }
@@ -3509,19 +3608,19 @@
     var e = p.entries[current];
     var placed = M.replay(p).placedPerSize[current];
     showModal({
-      title: 'Set placed count',
-      message: M.prettySize(e) + ' \u2014 how many are actually placed?',
+      title: tr('Set placed count', 'main'),
+      message: tr('{size} — how many are actually placed?', 'main', { size: sizeLabel(e) }),
       input: { value: String(placed), numeric: true },
       rowButtons: true,
       buttons: [
         {
-          label: 'OK', primary: true, onClick: function (api) {
+          label: tr('OK', 'main'), primary: true, onClick: function (api) {
             var v = parseInt(api.input.value, 10);
             if (isNaN(v)) return;
             return applyManualEdit(Math.max(0, v));
           }
         },
-        { label: 'Cancel' }
+        { label: tr('Cancel', 'main') }
       ]
     });
   }
@@ -3536,7 +3635,7 @@
     } else {
       removePlacements(p, current, old - newVal);
     }
-    p.timeline.push({ size: current, t: now, text: 'set ' + old + ' \u2192 ' + newVal + ' (manual)' });
+    p.timeline.push({ size: current, t: now, text: tr('set {old} → {new} (manual)', 'main', { old: old, new: newVal }) });
     syncDone(p);
     persist();
     renderPlacing();
@@ -3552,22 +3651,21 @@
       if (excess > 0) {
         var target = nextUnfinishedAfter(p, current);
         if (target >= 0) {
-          var label = M.prettySize(p.entries[target]);
+          var label = sizeLabel(p.entries[target]);
           showModal({
-            title: 'Extra pairs',
-            message: 'You placed ' + newVal + ', but ' + needed + ' were needed \u2014 ' +
-                     excess + ' extra. Subtract ' + excess + ' from ' + label + '?',
+            title: tr('Extra pairs', 'main'),
+            message: tr('You placed {placed}, but {needed} were needed — {excess} extra. Subtract {excess} from {size}?', 'main', { placed: newVal, needed: needed, excess: excess, size: label }),
             rowButtons: true,
             buttons: [
               {
-                label: 'Yes', primary: true, onClick: function () {
+                label: tr('Yes', 'main'), primary: true, onClick: function () {
                   applyTransfer(p, current, target, -excess);
                   syncDone(p);
                   persist();
                   renderPlacing();
                 }
               },
-              { label: 'Keep it' }
+              { label: tr('Keep it', 'main') }
             ]
           });
           return false;
@@ -3593,21 +3691,20 @@
     var excess = placed - needed;
     if (shortfall > 0) {
       var dest = shortfallDestination(p, current);
-      var sfMsg = 'You only placed ' + placed + ' out of ' + needed + '.';
+      var sfMsg = tr('You only placed {placed} out of {needed}.', 'main', { placed: placed, needed: needed });
       if (dest.kind === 'size') {
-        sfMsg += ' The missing ' + shortfall + ' will be added to ' +
-          M.prettySize(p.entries[dest.idx]) + '.';
+        sfMsg += ' ' + tr(shortfall === 1 ? 'The missing 1 will be added to {size}.' : 'The missing {n} will be added to {size}.', 'main', { n: shortfall, size: sizeLabel(p.entries[dest.idx]) });
       } else if (dest.kind === 'create') {
-        sfMsg += ' A new size, Any Size, will be added with the missing ' + shortfall + '.';
+        sfMsg += ' ' + tr(shortfall === 1 ? 'A new size, Any Size, will be added with the missing 1.' : 'A new size, Any Size, will be added with the missing {n}.', 'main', { n: shortfall });
       }
-      sfMsg += ' Are you sure?';
+      sfMsg += ' ' + tr('Are you sure?', 'main');
       showModal({
-        title: 'Shortfall?',
+        title: tr('Shortfall?', 'main'),
         message: sfMsg,
         rowButtons: true,
         buttons: [
-          { label: 'Yes', primary: true, onClick: function () { acceptShortfall(placed, needed); } },
-          { label: 'No' }
+          { label: tr('Yes', 'main'), primary: true, onClick: function () { acceptShortfall(placed, needed); } },
+          { label: tr('No', 'main') }
         ]
       });
     } else if (excess > 0) {
@@ -3652,7 +3749,7 @@
         p.placingEvents.push({ size: current, count: 0, t: Date.now(),
           anySizeCreated: newIdx, delta: shortfall });
         p.timeline.push({ size: newIdx, t: Date.now(),
-          text: 'created with ' + shortfall + ' pairs (shortfall from ' + M.prettySize(p.entries[current]) + ')' });
+          text: tr(shortfall === 1 ? 'created with 1 pair (shortfall from {size})' : 'created with {n} pairs (shortfall from {size})', 'main', { n: shortfall, size: sizeLabel(p.entries[current]) }) });
       }
       // kind 'none': this IS the Any Size — its pairs have nowhere to go;
       // it just stays done-short.
@@ -3675,13 +3772,12 @@
     var target = nextUnfinishedAfter(p, current);
     if (target < 0) {
       showModal({
-        title: 'Extra pairs',
-        message: excess + ' extra, but there\'s no next size \u2014 ' +
-                 'the total won\'t fill boxes evenly.',
+        title: tr('Extra pairs', 'main'),
+        message: tr("{excess} extra, but there's no next size — the total won't fill boxes evenly.", 'main', { excess: excess }),
         rowButtons: true,
         buttons: [
           {
-            label: 'Keep it', primary: true, onClick: function () {
+            label: tr('Keep it', 'main'), primary: true, onClick: function () {
               if (p.doneSizes.indexOf(current) < 0) p.doneSizes.push(current);
               current++;
               forwardHistory(p, current - 1, current);
@@ -3690,19 +3786,18 @@
               renderPlacing();
             }
           },
-          { label: 'Fix it' }
+          { label: tr('Fix it', 'main') }
         ]
       });
     } else {
-      var nextLabel = M.prettySize(p.entries[target]);
+      var nextLabel = sizeLabel(p.entries[target]);
       showModal({
-        title: 'Extra pairs',
-        message: 'You placed ' + placed + ', but ' + needed + ' were needed \u2014 ' +
-                 excess + ' extra. Subtract ' + excess + ' from ' + nextLabel + '?',
+        title: tr('Extra pairs', 'main'),
+        message: tr('You placed {placed}, but {needed} were needed — {excess} extra. Subtract {excess} from {size}?', 'main', { placed: placed, needed: needed, excess: excess, size: nextLabel }),
         rowButtons: true,
         buttons: [
           {
-            label: 'Yes', primary: true, onClick: function () {
+            label: tr('Yes', 'main'), primary: true, onClick: function () {
               applyTransfer(p, current, target, -excess);
               if (p.doneSizes.indexOf(current) < 0) p.doneSizes.push(current);
               syncDone(p);
@@ -3713,7 +3808,7 @@
               renderPlacing();
             }
           },
-          { label: 'Fix it' }
+          { label: tr('Fix it', 'main') }
         ]
       });
     }
@@ -3732,17 +3827,23 @@
         ? '<span class="yadj">' + needed + '</span>' +
           (e.origQty > 0 ? ' <span class="qorig">' + e.origQty + '</span>' : '')
         : String(needed);
-      var html = M.prettySize(e) + ' \u2014 ' +
-        (placed > needed
-          ? '<span class="over">' + placed + '</span> out of ' + yHtml + ' placed (' + left + ' left)'
-          : placed + ' out of ' + yHtml + ' placed (' + (doneShort ? 0 : left) + ' left)');
+      var jumpLeft = doneShort ? 0 : left;
+      var jumpKey = placed === 1
+        ? (jumpLeft === 1 ? '{size} — 1 out of {needed} placed (1 left)' : '{size} — 1 out of {needed} placed ({left} left)')
+        : (jumpLeft === 1 ? '{size} — {placed} out of {needed} placed (1 left)' : '{size} — {placed} out of {needed} placed ({left} left)');
+      var jumpParts = tr(jumpKey, 'main', {
+        size: sizeLabel(e), placed: '\u0002', needed: '\u0001', left: jumpLeft
+      }).split('\u0001');
+      var jumpBefore = jumpParts[0].replace('\u0002',
+        placed > needed ? '<span class="over">' + placed + '</span>' : String(placed));
+      var html = jumpBefore + yHtml + jumpParts[1];
       return {
         html: html,
         onClick: function () { current = i; saveCurrent(); renderPlacing(); }
       };
     });
-    buttons.push({ label: 'Cancel' });
-    showModal({ title: 'Jump to size', buttons: buttons });
+    buttons.push({ label: tr('Cancel', 'main') });
+    showModal({ title: tr('Jump to size', 'main'), buttons: buttons });
   }
 
   function onBoxMenu() {
@@ -3751,23 +3852,22 @@
     var buttons = [];
     for (var i = 0; i < n; i++) {
       (function (i) {
-        buttons.push({ label: 'Box ' + (i + 1), onClick: function () { showBox(i); } });
+        buttons.push({ label: tr('Box {n}', 'main', { n: i + 1 }), onClick: function () { showBox(i); } });
       })(i);
     }
-    buttons.push({ label: 'Cancel' });
-    showModal({ title: 'Pick a box', buttons: buttons });
+    buttons.push({ label: tr('Cancel', 'main') });
+    showModal({ title: tr('Pick a box', 'main'), buttons: buttons });
   }
 
   function onResetPlacing() {
     if (reviewing) return;
     showModal({
-      title: 'Reset placing?',
-      message: 'This clears all +1/+5/+10 presses, history and stapling counts ' +
-               'for this project. The size list stays.',
+      title: tr('Reset placing?', 'main'),
+      message: tr('This clears all +1/+5/+10 presses, history and stapling counts for this project. The size list stays.', 'main'),
       rowButtons: true,
       buttons: [
         {
-          label: 'Reset', danger: true, onClick: function () {
+          label: tr('Reset', 'main'), danger: true, onClick: function () {
             var p = activeProject();
             p.placingEvents = [];
             p.timeline = [];
@@ -3779,7 +3879,7 @@
             renderPlacing();
           }
         },
-        { label: 'Cancel' }
+        { label: tr('Cancel', 'main') }
       ]
     });
   }
@@ -3798,13 +3898,13 @@
     if (!p) return showProjects();
     var sim = M.simulateLive(p);
     if (boxIdx < 0 || boxIdx >= sim.length) return;
-    el('boxTitle').textContent = 'Box ' + (boxIdx + 1) + ' of ' + sim.length;
+    el('boxTitle').textContent = tr('Box {i} of {n}', 'main', { i: boxIdx + 1, n: sim.length });
     var tb = el('boxRows');
     tb.innerHTML = '';
     sim[boxIdx].forEach(function (si, pos) {
       var e = p.entries[si];
-      var tr = document.createElement('tr');
-      if (pos % 2 === 1) tr.className = 'alt';
+      var rowEl = document.createElement('tr');
+      if (pos % 2 === 1) rowEl.className = 'alt';
       var bundle, layer;
       var pFlip = projectFlip(p), pBundles = projectBundles(p);
       if (!pFlip) {
@@ -3817,18 +3917,18 @@
           layer = String(pos + 1);
         } else if (bslot.layers === 1 && bslot.isLast) {
           bundle = '\u2013';
-          layer = 'top';
+          layer = tr('top', 'main');
         } else {
-          bundle = bslot.name;
+          bundle = bundleDisplayName(bslot.name, 'main');
           layer = String(bslot.layer);
         }
       }
-      [String(pos + 1), M.displaySize(e.waist, e.length), bundle, layer].forEach(function (v) {
+      [String(pos + 1), displaySizeLabel(e.waist, e.length), bundle, layer].forEach(function (v) {
         var td = document.createElement('td');
         td.textContent = v;
-        tr.appendChild(td);
+        rowEl.appendChild(td);
       });
-      tb.appendChild(tr);
+      tb.appendChild(rowEl);
     });
   }
 
@@ -3849,8 +3949,8 @@
     var placed = M.replay(p).placedPerSize[stapleIdx];
     var stapled = p.stapled[stapleIdx] || 0;
     var z = Math.max(0, e.qty - placed - stapled);
-    el('stapleTitle').textContent = M.prettySize(e);
-    el('stapleLine').textContent = placed + ' out of ' + e.qty + ' placed, ' + z + ' left to staple';
+    el('stapleTitle').textContent = sizeLabel(e);
+    el('stapleLine').textContent = tr(z === 1 ? '{placed} out of {qty} placed, 1 left to staple' : '{placed} out of {qty} placed, {left} left to staple', 'main', { placed: placed, qty: e.qty, left: z });
     el('stapleInput').placeholder = String(z);
     return z;
   }
@@ -3860,7 +3960,7 @@
     var p = activeProject();
     while (p.stapled.length <= stapleIdx) p.stapled.push(0);
     p.stapled[stapleIdx] += n;
-    p.timeline.push({ size: stapleIdx, t: Date.now(), text: n + ' stapled' });
+    p.timeline.push({ size: stapleIdx, t: Date.now(), text: tr(n === 1 ? '1 stapled' : '{n} stapled', 'main', { n: n }) });
     persist();
     showPlacing();
   }
@@ -3874,12 +3974,12 @@
     n = Math.max(0, Math.min(z, n));
     if (n < z) {
       showModal({
-        title: 'Stapling',
-        message: 'You stapled ' + n + ' out of ' + z + '. Are you sure?',
+        title: tr('Stapling', 'main'),
+        message: tr(n === 1 ? 'You stapled 1 out of {total}. Are you sure?' : 'You stapled {n} out of {total}. Are you sure?', 'main', { n: n, total: z }),
         rowButtons: true,
         buttons: [
-          { label: 'Yes', primary: true, onClick: function () { recordStaple(n); } },
-          { label: 'No' }
+          { label: tr('Yes', 'main'), primary: true, onClick: function () { recordStaple(n); } },
+          { label: tr('No', 'main') }
         ]
       });
     } else {
@@ -3923,14 +4023,14 @@
     if (!btn) return;
     if (updState === 'checking') {
       btn.disabled = true;
-      btn.textContent = 'Checking\u2026';
+      btn.textContent = tr('Checking…', 'app');
     } else if (updState === 'ready') {
       btn.disabled = false;
-      btn.textContent = 'Restart to update';
-      if (st) st.textContent = 'Update available' + (updLatest ? ' (v' + updLatest + ')' : '');
+      btn.textContent = tr('Restart to update', 'app');
+      if (st) st.textContent = tr('Update available', 'app') + (updLatest ? ' (v' + updLatest + ')' : '');
     } else {
       btn.disabled = false;
-      btn.textContent = 'Check for updates';
+      btn.textContent = tr('Check for updates', 'app');
     }
   }
 
@@ -3938,7 +4038,7 @@
     var st = el('updateStatus');
     var nav = (typeof navigator !== 'undefined') ? navigator : {};
     if (!('serviceWorker' in nav)) {
-      if (st) st.textContent = 'Update checking isn\u2019t available here.';
+      if (st) st.textContent = tr('Update checking isn’t available here.', 'app');
       return;
     }
     updState = 'checking';
@@ -3974,11 +4074,11 @@
         } else if (netFailed) {
           updState = 'idle';
           renderUpdate();
-          if (st) st.textContent = 'Couldn\u2019t check for updates.';
+          if (st) st.textContent = tr('Couldn’t check for updates.', 'app');
         } else {
           updState = 'idle';
           renderUpdate();
-          if (st) st.textContent = 'You\u2019re up to date (v' + APP_VERSION + ')';
+          if (st) st.textContent = tr('You’re up to date (v{version})', 'app', { version: APP_VERSION });
         }
       }
       if (w && w.state !== 'installed' && w.state !== 'activated') {
@@ -3998,7 +4098,7 @@
     }).catch(function () {
       updState = 'idle';
       renderUpdate();
-      if (st) st.textContent = 'Couldn\u2019t check for updates.';
+      if (st) st.textContent = tr('Couldn’t check for updates.', 'app');
     });
   }
 
@@ -4020,15 +4120,15 @@
       }
     } else if (/iphone|ipad|ipod/i.test((window.navigator || {}).userAgent || '')) {
       showModal({
-        title: 'Install the app',
-        message: 'Tap Share, then "Add to Home Screen". It opens full-screen and works offline.',
-        buttons: [{ label: 'Got it', primary: true }]
+        title: tr('Install the app', 'app'),
+        message: tr('Tap Share, then "Add to Home Screen". It opens full-screen and works offline.', 'app'),
+        buttons: [{ label: tr('Got it', 'app'), primary: true }]
       });
     } else {
       showModal({
-        title: 'Install the app',
-        message: 'Use your browser\u2019s menu \u2192 "Install app" or "Add to Home Screen". It opens full-screen and works offline.',
-        buttons: [{ label: 'Got it', primary: true }]
+        title: tr('Install the app', 'app'),
+        message: tr('Use your browser’s menu → "Install app" or "Add to Home Screen". It opens full-screen and works offline.', 'app'),
+        buttons: [{ label: tr('Got it', 'app'), primary: true }]
       });
     }
   }
@@ -4037,26 +4137,27 @@
     var t = settingsTarget();
     var isProj = settingsCtx.mode === 'project' && !!settingsCtx.project;
     var locked = isProj && !!settingsCtx.project.locked;
-    el('settingsTitle').textContent = isProj ? 'Project settings' : 'Settings';
-    el('projectSectionLabel').textContent = isProj ? 'This project' : 'Defaults for new projects';
+    el('settingsTitle').textContent = isProj ? tr('Project settings', 'app') : tr('Settings', 'app');
+    el('projectSectionLabel').textContent = isProj ? tr('This project', 'app') : tr('Defaults for new projects', 'app');
     el('settingsDisclaimer').textContent = !isProj
-      ? 'Changing these settings will affect new projects, not current ones.'
+      ? tr('Changing these settings will affect new projects, not current ones.', 'app')
       : (locked
-        ? 'These were locked in with the project.'
-        : 'Changing these settings will affect this project only.');
+        ? tr('These were locked in with the project.', 'app')
+        : tr('Changing these settings will affect this project only.', 'app'));
     var sp = el('setPairs');
     sp.value = t.pairsPerBox;
     sp.disabled = locked;
     var ft = el('setFlipToggle');
-    ft.textContent = t.flippingEnabled ? 'On' : 'Off';
+    ft.textContent = t.flippingEnabled ? tr('On', 'app') : tr('Off', 'app');
     ft.classList.toggle('on', t.flippingEnabled);
     ft.disabled = locked;
     el('manageBundlesWrap').style.display = t.flippingEnabled ? '' : 'none';
     el('manageBundlesBtn').disabled = locked;
     el('qCount').textContent = settings.quickAdds.length;
+    el('languageBtn').textContent = settings.language === 'es' ? 'Español' : 'English';
     renderQuickAddInputs();
     var dt = el('setDarkToggle');
-    dt.textContent = settings.darkMode ? 'On' : 'Off';
+    dt.textContent = settings.darkMode ? tr('On', 'app') : tr('Off', 'app');
     dt.classList.toggle('on', settings.darkMode);
     el('scaleVal').textContent = Math.round(settings.uiScale * 100) + '%';
     el('padScaleVal').textContent = Math.round(settings.padScale * 100) + '%';
@@ -4092,18 +4193,61 @@
     b.textContent = settings.scanEngine === 'wasm' ? 'WebAssembly' : 'WebGPU';
     el('scanEngineSub').textContent = paddleBackendUsed
       ? (paddleBackendUsed === 'webgpu'
-        ? 'WebGPU is running the reader on this phone.'
-        : 'WebGPU wasn\u2019t available on this phone, so WebAssembly is running the reader.')
-      : 'WebGPU uses the phone\u2019s graphics chip and is faster on most phones; WebAssembly works everywhere.';
+        ? tr('WebGPU is running the reader on this phone.', 'app')
+        : tr('WebGPU wasn’t available on this phone, so WebAssembly is running the reader.', 'app'))
+      : tr('WebGPU uses the phone’s graphics chip and is faster on most phones; WebAssembly works everywhere.', 'app');
     var aw = el('setAwakeToggle');
-    aw.textContent = settings.keepAwake ? 'On' : 'Off';
+    aw.textContent = settings.keepAwake ? tr('On', 'app') : tr('Off', 'app');
     aw.classList.toggle('on', settings.keepAwake);
     el('awakeSub').textContent = wakeLockSupported()
-      ? 'The screen stays on while you\'re placing.'
-      : 'Wake lock isn\u2019t supported on this browser.';
+      ? tr("The screen stays on while you're placing.", 'app')
+      : tr('Wake lock isn’t supported on this browser.', 'app');
     var xt = el('setExperimentalToggle');
-    xt.textContent = settings.experimental ? 'On' : 'Off';
+    xt.textContent = settings.experimental ? tr('On', 'app') : tr('Off', 'app');
     xt.classList.toggle('on', settings.experimental);
+    el('spanishScopeBtn').textContent = settings.spanishScope === 'main'
+      ? 'Main / Principal' : 'Whole / Toda';
+  }
+  function showLanguageChooser() {
+    var cur = settings.language;
+    showModal({
+      title: 'Language / Idioma',
+      message: 'Choose the app language. / Elige el idioma de la app.',
+      buttons: [
+        { label: 'English' + (cur === 'en' ? ' \u2713' : ''), primary: cur === 'en',
+          onClick: function () { setLanguage('en'); } },
+        { label: 'Español' + (cur === 'es' ? ' \u2713' : ''), primary: cur === 'es',
+          onClick: function () { setLanguage('es'); } },
+        { label: 'Cancel / Cancelar' }
+      ]
+    });
+  }
+  function setLanguage(language) {
+    settings.language = language === 'es' ? 'es' : 'en';
+    saveSettings();
+    renderSettings();
+    toast(settings.language === 'es' ? 'Idioma: Español' : 'Language: English');
+  }
+  function showSpanishScopeChooser() {
+    var cur = settings.spanishScope;
+    showModal({
+      title: 'Spanish coverage / Alcance del español',
+      message: 'Main workflow translates the work screens and leaves Settings, Advanced, Modules, Benchmark, and Leaderboard in English. Whole app translates everything. / Flujo principal traduce las pantallas de trabajo y deja Configuración, Avanzado, Módulos, Benchmark y Mejores tiempos en inglés. Toda la app traduce todo.',
+      buttons: [
+        { label: 'Main workflow / Flujo principal' + (cur === 'main' ? ' \u2713' : ''),
+          primary: cur === 'main', onClick: function () { setSpanishScope('main'); } },
+        { label: 'Whole app / Toda la app' + (cur === 'whole' ? ' \u2713' : ''),
+          primary: cur === 'whole', onClick: function () { setSpanishScope('whole'); } },
+        { label: 'Cancel / Cancelar' }
+      ]
+    });
+  }
+  function setSpanishScope(scope) {
+    settings.spanishScope = scope === 'main' ? 'main' : 'whole';
+    saveSettings();
+    renderAdvanced();
+    toast(settings.spanishScope === 'main'
+      ? 'Español: flujo principal' : 'Español: toda la app');
   }
   /* ---------------------------------------------------------- wake lock
    * Keep the screen on while placing, when the toggle is on. The
@@ -4149,12 +4293,12 @@
   function showEngineChooser() {
     var cur = settings.scanEngine;
     showModal({
-      title: 'Photo processing engine',
-      message: 'How the text reader runs. WebGPU uses the phone\u2019s graphics chip and is faster on most phones; WebAssembly runs on one CPU core and works everywhere. If WebGPU doesn\u2019t work on this phone, the app falls back to WebAssembly on its own.',
+      title: tr('Photo processing engine', 'app'),
+      message: tr('How the text reader runs. WebGPU uses the phone’s graphics chip and is faster on most phones; WebAssembly runs on one CPU core and works everywhere. If WebGPU doesn’t work on this phone, the app falls back to WebAssembly on its own.', 'app'),
       buttons: [
         { label: 'WebGPU' + (cur === 'webgpu' ? ' \u2713' : ''), primary: cur === 'webgpu', onClick: function () { setScanEngine('webgpu'); } },
         { label: 'WebAssembly' + (cur === 'wasm' ? ' \u2713' : ''), primary: cur === 'wasm', onClick: function () { setScanEngine('wasm'); } },
-        { label: 'Cancel' }
+        { label: tr('Cancel', 'app') }
       ]
     });
   }
@@ -4164,7 +4308,7 @@
     paddleOcrPromise = null; // the next scan loads the engine fresh
     paddleBackendUsed = null;
     renderAdvanced();
-    toast(engine === 'webgpu' ? 'Photo engine: WebGPU' : 'Photo engine: WebAssembly');
+    toast(engine === 'webgpu' ? tr('Photo engine: WebGPU', 'app') : tr('Photo engine: WebAssembly', 'app'));
   }
 
   /* ------------------------------------------------------------- modules
@@ -4298,20 +4442,21 @@
   function reinstallModule(mod) {
     var st = installState(mod);
     if (st.phase === 'installing') return Promise.resolve(false);
-    st.phase = 'installing'; st.fileIdx = 0; st.filePct = 0; st.message = 'Starting…';
+    st.phase = 'installing'; st.fileIdx = 0; st.filePct = 0; st.message = tr('Starting…', 'app');
     renderModule();
     var chain = Promise.resolve();
     mod.files.forEach(function (file, i) {
       chain = chain.then(function () {
         st.fileIdx = i + 1; st.fileLabel = file.label; st.filePct = 0;
-        st.message = 'Downloading ' + file.label + ' (' + (i + 1) + ' of ' + mod.files.length + ')…';
+        st.message = tr('Downloading {file} ({i} of {total})…', 'app', { file: tr(file.label, 'app'), i: i + 1, total: mod.files.length });
         renderModule();
         return reinstallFile(file, function (got, total) {
           st.filePct = total ? Math.min(100, Math.round(got / total * 100)) : 0;
           /* No total when the host compresses the file (see
              reinstallFile) — show the file count without a fake %. */
-          st.message = 'Downloading ' + file.label + ' (' + (i + 1) + ' of ' + mod.files.length + ')' +
-            (total ? ' — ' + st.filePct + '%' : '…');
+          st.message = total
+            ? tr('Downloading {file} ({i} of {total}) — {pct}%', 'app', { file: tr(file.label, 'app'), i: i + 1, total: mod.files.length, pct: st.filePct })
+            : tr('Downloading {file} ({i} of {total})…', 'app', { file: tr(file.label, 'app'), i: i + 1, total: mod.files.length });
           renderModule();
         });
       });
@@ -4319,12 +4464,12 @@
     return chain.then(function () {
       try { if (mod.onInstalled) mod.onInstalled(); } catch (e) {}
       st.phase = 'done'; st.filePct = 100;
-      st.message = 'Installed ✓ — ready to use. The next scan runs on the fresh files.';
+      st.message = tr('Installed ✓ — ready to use. The next scan runs on the fresh files.', 'app');
       renderModule();
       return true;
     }).catch(function (e) {
       st.phase = 'error';
-      st.message = 'Couldn’t finish — ' + (st.fileLabel || 'a file') + ' didn’t download. Check you’re online and try again.';
+      st.message = tr('Couldn’t finish — {file} didn’t download. Check you’re online and try again.', 'app', { file: st.fileLabel ? tr(st.fileLabel, 'app') : tr('a file', 'app') });
       renderModule();
       return false;
     });
@@ -4354,15 +4499,15 @@
       reinstall finished). */
   function moduleStatusLine(mod) {
     var st = installState(mod);
-    if (st.phase === 'installing') return 'Installing… ' + (st.filePct || 0) + '%';
-    if (st.phase === 'done') return 'Reinstalled ✓';
-    if (st.phase === 'error') return 'Reinstall failed — tap to try again';
+    if (st.phase === 'installing') return tr('Installing… {pct}%', 'app', { pct: st.filePct || 0 });
+    if (st.phase === 'done') return tr('Reinstalled ✓', 'app');
+    if (st.phase === 'error') return tr('Reinstall failed — tap to try again', 'app');
     if (mod.id === 'paddleocr') {
       return paddleBackendUsed
-        ? (paddleBackendUsed === 'webgpu' ? 'Running on WebGPU' : 'Running on WebAssembly')
-        : 'Not loaded yet — loads on the first scan';
+        ? (paddleBackendUsed === 'webgpu' ? tr('Running on WebGPU', 'app') : tr('Running on WebAssembly', 'app'))
+        : tr('Not loaded yet — loads on the first scan', 'app');
     }
-    return 'Ready';
+    return tr('Ready', 'app');
   }
   function showModules() { renderModules(); show('modules'); }
   function renderModules() {
@@ -4373,12 +4518,12 @@
       var wrap = document.createElement('div');
       wrap.className = 'btn-col';
       var btn = document.createElement('button');
-      btn.textContent = mod.name;
+      btn.textContent = tr(mod.name, 'app');
       btn.onclick = function () { showModule(mod.id); };
       var sub = document.createElement('div');
       sub.className = 'sub';
       sub.style.marginTop = '0.25rem';
-      sub.textContent = mod.short + ' — ' + moduleStatusLine(mod);
+      sub.textContent = tr(mod.short, 'app') + ' — ' + moduleStatusLine(mod);
       wrap.appendChild(btn);
       wrap.appendChild(sub);
       list.appendChild(wrap);
@@ -4395,8 +4540,8 @@
   function renderModule() {
     var mod = moduleById(currentModuleId);
     if (!mod || currentView !== 'module') return;
-    el('moduleTitle').textContent = mod.name;
-    el('moduleDesc').textContent = mod.desc;
+    el('moduleTitle').textContent = tr(mod.name, 'app');
+    el('moduleDesc').textContent = tr(mod.desc, 'app');
     var filesEl = el('moduleFiles');
     filesEl.innerHTML = '';
     mod.files.forEach(function (f) {
@@ -4404,7 +4549,7 @@
       row.className = 'mod-file';
       var lab = document.createElement('div');
       lab.className = 'set-label';
-      lab.textContent = f.label;
+      lab.textContent = tr(f.label, 'app');
       var path = document.createElement('div');
       path.className = 'sub';
       path.textContent = f.path;
@@ -4420,20 +4565,20 @@
       var left = document.createElement('div');
       var lab = document.createElement('div');
       lab.className = 'set-label';
-      lab.textContent = 'Tilt correction';
+      lab.textContent = tr('Tilt correction', 'app');
       var sub = document.createElement('div');
       sub.className = 'sub';
-      sub.textContent = 'Straightens tilted sheet photos before reading them. Turn it off to use the old flat reading.';
+      sub.textContent = tr('Straightens tilted sheet photos before reading them. Turn it off to use the old flat reading.', 'app');
       left.appendChild(lab);
       left.appendChild(sub);
       var btn = document.createElement('button');
       btn.className = 'toggle' + (tiltCorrectionOn() ? ' on' : '');
-      btn.textContent = tiltCorrectionOn() ? 'On' : 'Off';
+      btn.textContent = tiltCorrectionOn() ? tr('On', 'app') : tr('Off', 'app');
       btn.onclick = function () {
         settings.modules.paddleocr.tiltCorrection = !tiltCorrectionOn();
         saveSettings();
         renderModule();
-        toast(tiltCorrectionOn() ? 'Tilt correction on' : 'Tilt correction off');
+        toast(tiltCorrectionOn() ? tr('Tilt correction on', 'app') : tr('Tilt correction off', 'app'));
       };
       row.appendChild(left);
       row.appendChild(btn);
@@ -4442,7 +4587,7 @@
     var st = installState(mod);
     var btn = el('moduleReinstall');
     btn.disabled = st.phase === 'installing';
-    btn.textContent = st.phase === 'installing' ? 'Installing…' : 'Reinstall';
+    btn.textContent = st.phase === 'installing' ? tr('Installing…', 'app') : tr('Reinstall', 'app');
     var wrap = el('moduleProgressWrap');
     if (st.phase === 'idle') {
       wrap.style.display = 'none';
@@ -4545,15 +4690,15 @@
     var s = ScanParse.summarizePage(items, { tilt: tiltCorrectionOn() });
     var merged = ScanParse.lookupPages([items], { tilt: tiltCorrectionOn() });
     var flagged = merged.rows.filter(function (r) { return r.flag === 'unreadable' || r.flag === 'guessed'; });
-    lines.push('  Read as: ' + s.found + ' sizes, ' + s.total + ' pairs; sizes seen: ' + s.sizesSeen + '; rows needing attention: ' + flagged.length);
+    lines.push('  ' + tr('Read as: {found} sizes, {total} pairs; sizes seen: {seen}; rows needing attention: {flagged}', 'app', { found: s.found, total: s.total, seen: s.sizesSeen, flagged: flagged.length }));
     flagged.forEach(function (r) {
-      var label = M.displaySize(r.waist, r.length);
-      if (r.flag === 'unreadable') lines.push('    ' + label + ' — unreadable (size seen, no number beside it)');
-      else lines.push('    ' + label + ' — guessed (read as \'' + r.raw + '\' — check it)');
+      var label = displaySizeLabel(r.waist, r.length);
+      if (r.flag === 'unreadable') lines.push('    ' + tr('{size} — unreadable (size seen, no number beside it)', 'app', { size: label }));
+      else lines.push('    ' + tr("{size} — guessed (read as '{raw}' — check it)", 'app', { size: label, raw: r.raw }));
     });
-    lines.push('  What the reader saw (' + items.length + ' text bits):');
+    lines.push('  ' + tr(items.length === 1 ? 'What the reader saw (1 text bit):' : 'What the reader saw ({n} text bits):', 'app', { n: items.length }));
     if (!items.length) {
-      lines.push('    (no text at all — the engine returned an empty list)');
+      lines.push('    ' + tr('(no text at all — the engine returned an empty list)', 'app'));
       return lines;
     }
     var shown = items.slice(0, 150);
@@ -4567,7 +4712,7 @@
       }
       lines.push('    \'' + it.text + '\'' + pos);
     });
-    if (items.length > shown.length) lines.push('    …and ' + (items.length - shown.length) + ' more text bits');
+    if (items.length > shown.length) lines.push('    ' + tr('…and {n} more text bits', 'app', { n: items.length - shown.length }));
     return lines;
   }
   function benchPhotoSize(blob) {
@@ -4597,43 +4742,44 @@
       return createPaddleOcr(backend);
     }).then(function (ocr) {
       var loadMs = benchNow() - t0;
-      var lines = ['Engine: ' + label + ' — loaded in ' + benchSecs(loadMs)];
+      var lines = [tr('Engine: {engine} — loaded in {seconds}s', 'app', { engine: label, seconds: (loadMs / 1000).toFixed(2) })];
       var times = [], codes = [], good = 0, detailItems = null, detailRun = 0, completedItems = null, completedRun = 0, i = 0;
       function one() {
         if (i >= BENCH_RUNS) {
           if (times.length) {
             var st = benchStats(times);
-            lines.push('  Average: ' + benchSecs(st.avg) +
-              ' (fastest ' + benchSecs(st.min) + ', slowest ' + benchSecs(st.max) + ')');
+            lines.push('  ' + tr('Average: {avg}s (fastest {min}s, slowest {max}s)', 'app', {
+              avg: (st.avg / 1000).toFixed(2), min: (st.min / 1000).toFixed(2), max: (st.max / 1000).toFixed(2)
+            }));
           } else {
-            lines.push('  Average: no runs finished — every read failed (E-READ).');
+            lines.push('  ' + tr('Average: no runs finished — every read failed (E-READ).', 'app'));
           }
           var noText = codes.filter(function (c) { return c === 'E-NO-TEXT'; }).length;
           var noMatch = codes.filter(function (c) { return c === 'E-NO-MATCH'; }).length;
           var readErr = codes.filter(function (c) { return c === 'E-READ'; }).length;
-          if (noText === BENCH_RUNS) lines.push('  Verdict: ' + label + ' saw no text at all in ' + BENCH_RUNS + '/' + BENCH_RUNS + ' runs (E-NO-TEXT) — the reader is blind on this photo with this processor. Try the other processor.');
-          else if (noMatch === BENCH_RUNS) lines.push('  Verdict: ' + label + ' saw text in every run but matched no sizes (E-NO-MATCH) — the sheet may be laid out differently than the one it expects.');
-          else if (readErr === BENCH_RUNS) lines.push('  Verdict: ' + label + ' failed to read in every run (E-READ) — the reader itself is erroring, not the photo.');
-          else if (good === BENCH_RUNS) lines.push('  Verdict: ' + label + ' read the sheet cleanly in ' + BENCH_RUNS + '/' + BENCH_RUNS + ' runs.');
+          if (noText === BENCH_RUNS) lines.push('  ' + tr('Verdict: {engine} saw no text at all in {n}/{total} runs (E-NO-TEXT) — the reader is blind on this photo with this processor. Try the other processor.', 'app', { engine: label, n: BENCH_RUNS, total: BENCH_RUNS }));
+          else if (noMatch === BENCH_RUNS) lines.push('  ' + tr('Verdict: {engine} saw text in every run but matched no sizes (E-NO-MATCH) — the sheet may be laid out differently than the one it expects.', 'app', { engine: label }));
+          else if (readErr === BENCH_RUNS) lines.push('  ' + tr('Verdict: {engine} failed to read in every run (E-READ) — the reader itself is erroring, not the photo.', 'app', { engine: label }));
+          else if (good === BENCH_RUNS) lines.push('  ' + tr('Verdict: {engine} read the sheet cleanly in {n}/{total} runs.', 'app', { engine: label, n: BENCH_RUNS, total: BENCH_RUNS }));
           else {
             /* Mixed: say 0-bit and decode-fail separately instead of
                lumping them into 'found nothing in the rest'. */
             var parts = [];
-            if (good) parts.push('read sizes in ' + good + '/' + BENCH_RUNS + ' runs');
-            if (noText) parts.push('saw no text in ' + noText + '/' + BENCH_RUNS + ' runs (E-NO-TEXT)');
-            if (noMatch) parts.push('matched no sizes in ' + noMatch + '/' + BENCH_RUNS + ' runs (E-NO-MATCH)');
-            if (readErr) parts.push('failed to read in ' + readErr + '/' + BENCH_RUNS + ' runs (E-READ)');
-            lines.push('  Verdict: ' + label + ' ' + parts.join(' and ') + ' — the read is flaky on this photo with this processor.');
+            if (good) parts.push(tr('read sizes in {n}/{total} runs', 'app', { n: good, total: BENCH_RUNS }));
+            if (noText) parts.push(tr('saw no text in {n}/{total} runs (E-NO-TEXT)', 'app', { n: noText, total: BENCH_RUNS }));
+            if (noMatch) parts.push(tr('matched no sizes in {n}/{total} runs (E-NO-MATCH)', 'app', { n: noMatch, total: BENCH_RUNS }));
+            if (readErr) parts.push(tr('failed to read in {n}/{total} runs (E-READ)', 'app', { n: readErr, total: BENCH_RUNS }));
+            lines.push('  ' + tr('Verdict: {engine} {parts} — the read is flaky on this photo with this processor.', 'app', { engine: label, parts: parts.join(spanishOn('app') ? ' y ' : ' and ') }));
           }
           if (detailItems !== null) {
-            lines.push('  Details (run ' + detailRun + '):');
+            lines.push('  ' + tr('Details (run {n}):', 'app', { n: detailRun }));
             lines = lines.concat(benchDetailLines(detailItems));
           } else if (completedItems !== null) {
-            lines.push('  Details (run ' + completedRun + '):');
+            lines.push('  ' + tr('Details (run {n}):', 'app', { n: completedRun }));
             lines = lines.concat(benchDetailLines(completedItems));
           } else {
-            lines.push('  Details:');
-            lines.push('    (every read failed — nothing to show)');
+            lines.push('  ' + tr('Details:', 'app'));
+            lines.push('    ' + tr('(every read failed — nothing to show)', 'app'));
           }
           return lines;
         }
@@ -4658,16 +4804,16 @@
           else if (s.found === 0) code = 'E-NO-MATCH';
           else good++;
           codes.push(code);
-          lines.push('  Run ' + i + ': ' + benchSecs(ms) + ' — ' +
-            s.found + ' sizes, ' + s.total + ' pairs, ' + items.length + ' text bits' +
-            (code ? ' (' + code + ')' : ''));
+          lines.push('  ' + tr('Run {i}: {seconds}s — {found} sizes, {total} pairs, {items} text bits', 'app', {
+            i: i, seconds: (ms / 1000).toFixed(2), found: s.found, total: s.total, items: items.length
+          }) + (code ? ' (' + code + ')' : ''));
           return one();
         }).catch(function (e) {
           /* One failed read doesn't kill the other runs — log it and
              keep going, so the log shows the flakiness instead of
              hiding it behind a single error. */
           codes.push('E-READ');
-          lines.push('  Run ' + i + ': failed (E-READ' + (e && e.message ? ': ' + e.message : '') + ')');
+          lines.push('  ' + tr('Run {i}: failed (E-READ: {error})', 'app', { i: i, error: e && e.message ? tr(e.message, 'app') : '' }).replace(': )', ')'));
           return one();
         });
       }
@@ -4687,8 +4833,9 @@
         return bl;
       });
     }).catch(function (e) {
-      return ['Engine: ' + label + ' — couldn’t start (E-LOAD' +
-        (e && e.message ? ': ' + e.message + ')' : ')') + '.'];
+      return [e && e.message
+        ? tr('Engine: {engine} — couldn’t start (E-LOAD: {error}).', 'app', { engine: label, error: tr(e.message, 'app') })
+        : tr('Engine: {engine} — couldn’t start (E-LOAD).', 'app', { engine: label })];
     });
   }
   function benchFileSizeText(blob) {
@@ -4710,8 +4857,8 @@
     renderBenchmark();
     var backends = benchBackendChoice() === 'both' ? ['webgpu', 'wasm'] : [benchBackendChoice()];
     var fileLabel = benchFile
-      ? benchFileName + ' (your photo)'
-      : 'Default test sheet (' + BENCH_SHEET.length + ' sizes, ' + benchSheetTotal() + ' pairs)';
+      ? tr('{name} (your photo)', 'app', { name: benchFileName })
+      : tr('Default test sheet ({sizes} sizes, {total} pairs)', 'app', { sizes: BENCH_SHEET.length, total: benchSheetTotal() });
     var blobP = benchFile ? Promise.resolve(benchFile) : makeBenchmarkSheetBlob();
     return blobP.then(function (blob) {
       /* Same shrink as the scanner: a big photo can fail to decode
@@ -4720,12 +4867,12 @@
       return downscalePhotoBlob(blob).then(function (d) {
       return benchPhotoSize(d.blob).then(function (size) {
       var lines = [];
-      lines.push('JeansMixing benchmark — ' + new Date().toLocaleString());
+      lines.push(tr('JeansMixing benchmark — {date}', 'app', { date: new Date().toLocaleString(localeFor('app')) }));
       lines.push('App v' + APP_VERSION);
-      lines.push('File: ' + fileLabel + (size && size.w ? ' — ' + size.w + '×' + size.h + ' px' : '') + benchFileSizeText(blob));
-      if (d.downscaled) lines.push('Photo downscaled to ' + d.toW + '×' + d.toH + ' px before reading (original ' + d.fromW + '×' + d.fromH + ' px) — big photos can fail to decode and read worse at full size.');
-      lines.push('Chosen processor: ' + (benchBackendChoice() === 'both' ? 'Both (WebGPU + WebAssembly)' : benchBackendChoice() === 'wasm' ? 'WebAssembly' : 'WebGPU'));
-      lines.push('Tilt correction: ' + (tiltCorrectionOn() ? 'On' : 'Off'));
+      lines.push(size && size.w ? tr('File: {label} — {width}×{height} px{size}', 'app', { label: fileLabel, width: size.w, height: size.h, size: benchFileSizeText(blob) }) : tr('File: {label}', 'app', { label: fileLabel }) + benchFileSizeText(blob));
+      if (d.downscaled) lines.push(tr('Photo downscaled to {width}×{height} px before reading (original {origWidth}×{origHeight} px) — big photos can fail to decode and read worse at full size.', 'app', { width: d.toW, height: d.toH, origWidth: d.fromW, origHeight: d.fromH }));
+      lines.push(tr(benchBackendChoice() === 'both' ? 'Chosen processor: Both (WebGPU + WebAssembly)' : benchBackendChoice() === 'wasm' ? 'Chosen processor: WebAssembly' : 'Chosen processor: WebGPU', 'app'));
+      lines.push(tr(tiltCorrectionOn() ? 'Tilt correction: On' : 'Tilt correction: Off', 'app'));
       var chain = Promise.resolve();
       backends.forEach(function (b) {
         chain = chain.then(function () {
@@ -4738,7 +4885,7 @@
         benchRunning = false;
         benchState = { phase: 'done', backend: '', run: 0, total: BENCH_RUNS };
         renderBenchmark();
-        toast('Benchmark done — log saved, tap Copy log to share it');
+        toast(tr('Benchmark done — log saved, tap Copy log to share it', 'app'));
         return true;
       });
       });
@@ -4746,9 +4893,9 @@
     }).catch(function (e) {
       benchRunning = false;
       benchState = { phase: 'error', backend: '', run: 0, total: BENCH_RUNS };
-      benchLogText = 'JeansMixing benchmark — ' + new Date().toLocaleString() + '\n' +
-        'App v' + APP_VERSION + '\nFile: ' + fileLabel + '\n' +
-        'Couldn’t run — ' + (e && e.message ? e.message : 'something went wrong') + '.';
+      benchLogText = tr('JeansMixing benchmark — {date}', 'app', { date: new Date().toLocaleString(localeFor('app')) }) + '\n' +
+        'App v' + APP_VERSION + '\n' + tr('File: {label}', 'app', { label: fileLabel }) + '\n' +
+        tr('Couldn’t run — {error}.', 'app', { error: e && e.message ? tr(e.message, 'app') : tr('something went wrong', 'app') });
       try { localStorage.setItem(BENCH_LOG_KEY, benchLogText); } catch (e2) {}
       renderBenchmark();
       return false;
@@ -4758,8 +4905,8 @@
       fallback for browsers without the clipboard API. */
   function copyBenchLog() {
     var text = benchLogText || '';
-    if (!text) { toast('Nothing to copy yet — run the benchmark first'); return; }
-    function done() { toast('Log copied — paste it to Nova'); }
+    if (!text) { toast(tr('Nothing to copy yet — run the benchmark first', 'app')); return; }
+    function done() { toast(tr('Log copied — paste it to Nova', 'app')); }
     function fallbackCopy() {
       try {
         var ta = document.createElement('textarea');
@@ -4770,7 +4917,7 @@
         document.execCommand('copy');
         document.body.removeChild(ta);
         done();
-      } catch (e2) { toast('Copy didn’t work — long-press the log to select it'); }
+      } catch (e2) { toast(tr('Copy didn’t work — long-press the log to select it', 'app')); }
     }
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
@@ -4794,19 +4941,19 @@
       b.className = 'toggle' + (choice === pair[1] ? ' on' : '');
     });
     el('benchFileSub').textContent = benchFile
-      ? benchFileName + ' — tap Choose a photo to pick a different one.'
-      : 'Default test sheet — ' + BENCH_SHEET.length + ' sizes, ' + benchSheetTotal() + ' pairs.';
+      ? tr('{name} — tap Choose a photo to pick a different one.', 'app', { name: benchFileName })
+      : tr('Default test sheet — {sizes} sizes, {total} pairs.', 'app', { sizes: BENCH_SHEET.length, total: benchSheetTotal() });
     el('benchDefaultWrap').style.display = benchFile ? '' : 'none';
     var runBtn = el('benchRunBtn');
     runBtn.disabled = benchRunning;
-    runBtn.textContent = benchRunning ? 'Running…' : 'Run benchmark';
+    runBtn.textContent = benchRunning ? tr('Running…', 'app') : tr('Run benchmark', 'app');
     var status = '';
     if (benchState) {
-      if (benchState.phase === 'loading') status = 'Loading the ' + benchState.backend + ' engine…';
-      else if (benchState.phase === 'reading') status = 'Reading with ' + benchState.backend + ' — run ' + benchState.run + ' of ' + benchState.total + '…';
-      else if (benchState.phase === 'starting') status = 'Getting the test photo ready…';
-      else if (benchState.phase === 'done') status = 'Done — the log below has every run.';
-      else if (benchState.phase === 'error') status = 'Couldn’t finish — the log below says what happened.';
+      if (benchState.phase === 'loading') status = tr('Loading the {engine} engine…', 'app', { engine: benchState.backend });
+      else if (benchState.phase === 'reading') status = tr('Reading with {engine} — run {i} of {total}…', 'app', { engine: benchState.backend, i: benchState.run, total: benchState.total });
+      else if (benchState.phase === 'starting') status = tr('Getting the test photo ready…', 'app');
+      else if (benchState.phase === 'done') status = tr('Done — the log below has every run.', 'app');
+      else if (benchState.phase === 'error') status = tr('Couldn’t finish — the log below says what happened.', 'app');
     }
     el('benchStatus').textContent = status;
     if (!benchLogText) {
@@ -4820,14 +4967,15 @@
     resEl.innerHTML = '';
     if (benchLogText) {
       var logLines = benchLogText.split('\n');
-      var headerRe = /^(JeansMixing benchmark|App v|File:|Photo downscaled|Chosen processor:|Tilt correction:)/;
+      var headerRe = /^(JeansMixing benchmark|Prueba de JeansMixing|App v|File:|Archivo:|Photo downscaled|Foto reducida|Chosen processor:|Procesador elegido:|Tilt correction:|Corrección de inclinación:)/;
       var start = 0;
       while (start < logLines.length && headerRe.test(logLines[start])) start++;
       logLines.slice(start).forEach(function (line) {
         if (!line) return;
         var d = document.createElement('div');
-        d.className = line.indexOf('Engine:') === 0 ? 'set-label' : 'sub';
-        if (line.indexOf('Engine:') === 0) d.style.marginTop = '0.5rem';
+        var isEngine = line.indexOf('Engine:') === 0 || line.indexOf('Motor:') === 0;
+        d.className = isEngine ? 'set-label' : 'sub';
+        if (isEngine) d.style.marginTop = '0.5rem';
         d.textContent = line.replace(/^  /, '');
         resEl.appendChild(d);
       });
@@ -4843,13 +4991,12 @@
 
   function onResetProject() {
     showModal({
-      title: 'Reset project?',
-      message: 'This clears all placing progress, history and stapling counts. ' +
-        'The size list stays, and the project stays locked.',
+      title: tr('Reset project?', 'app'),
+      message: tr('This clears all placing progress, history and stapling counts. The size list stays, and the project stays locked.', 'app'),
       rowButtons: true,
       buttons: [
         {
-          label: 'Reset', danger: true, onClick: function () {
+          label: tr('Reset', 'app'), danger: true, onClick: function () {
             var p = activeProject();
             p.placingEvents = [];
             p.timeline = [];
@@ -4863,7 +5010,7 @@
             showPlacing();
           }
         },
-        { label: 'Cancel' }
+        { label: tr('Cancel', 'app') }
       ]
     });
   }
@@ -4892,7 +5039,7 @@
       row.className = 'set-row';
       var lab = document.createElement('div');
       lab.className = 'sub';
-      lab.textContent = 'Button ' + (i + 1);
+      lab.textContent = tr('Button {n}', 'app', { n: i + 1 });
       var inp = document.createElement('input');
       inp.className = 'num-input-sm';
       inp.type = 'number';
@@ -4934,10 +5081,10 @@
       meta.className = 'meta';
       var nm = document.createElement('div');
       nm.className = 'name';
-      nm.textContent = b.name;
+      nm.textContent = bundleDisplayName(b.name, 'app');
       var sb = document.createElement('div');
       sb.className = 'sub2';
-      sb.textContent = b.layers + (b.layers === 1 ? ' layer' : ' layers');
+      sb.textContent = tr(b.layers === 1 ? '{n} layer' : '{n} layers', 'app', { n: b.layers });
       meta.appendChild(nm);
       meta.appendChild(sb);
       var chev = document.createElement('div');
@@ -4951,13 +5098,13 @@
     if (!t.bundles.length) {
       var em = document.createElement('div');
       em.className = 'empty';
-      em.textContent = 'No bundles \u2014 add one with \uff0b, or go back and flipping will be turned off.';
+      em.textContent = tr('No bundles — add one with ＋, or go back and flipping will be turned off.', 'app');
       list.appendChild(em);
     }
     var total = bundleLayersTotal(t);
     el('bundleTotalHint').textContent =
-      total + ' layers total \u00b7 each box holds ' + t.pairsPerBox +
-      (total === t.pairsPerBox ? ' \u2713' : ' \u2014 doesn\'t match');
+      tr(total === 1 ? '{total} layer total · each box holds {pairs}' : '{total} layers total · each box holds {pairs}', 'app', { total: total, pairs: t.pairsPerBox }) +
+      (total === t.pairsPerBox ? ' \u2713' : tr(" — doesn't match", 'app'));
   }
 
   function openBundleEditor(i) {
@@ -4965,28 +5112,33 @@
     var b = t.bundles[i];
     if (!b) return;
     showModal({
-      title: 'Edit bundle',
+      title: tr('Edit bundle', 'app'),
       inputs: [
-        { label: 'Name', value: b.name },
-        { label: 'Layers per bundle', numeric: true, value: String(b.layers) }
+        { label: tr('Name', 'app'), value: bundleDisplayName(b.name, 'app') },
+        { label: tr('Layers per bundle', 'app'), numeric: true, value: String(b.layers) }
       ],
       buttons: [
         {
-          label: 'Save', primary: true, onClick: function (o) {
+          label: tr('Save', 'app'), primary: true, onClick: function (o) {
             b.name = (o.inputs[0].value.trim() || b.name).slice(0, 24);
+            if (spanishOn('app')) {
+              var bundleMatch = /^paquete (\d+)$/i.exec(b.name);
+              if (bundleMatch) b.name = 'bundle ' + bundleMatch[1];
+              else if (b.name.toLowerCase() === 'par de arriba') b.name = 'top pair';
+            }
             b.layers = Math.max(1, parseInt(o.inputs[1].value, 10) || b.layers);
             saveSettingsTarget();
             renderBundles();
           }
         },
         {
-          label: 'Delete', danger: true, onClick: function () {
+          label: tr('Delete', 'app'), danger: true, onClick: function () {
             t.bundles.splice(i, 1);
             saveSettingsTarget();
             renderBundles();
           }
         },
-        { label: 'Cancel' }
+        { label: tr('Cancel', 'app') }
       ]
     });
   }
@@ -4997,26 +5149,25 @@
       // Deleting them all just means no bundles: turn flipping off.
       t.flippingEnabled = false;
       saveSettingsTarget();
-      toast('Bundles turned off');
+      toast(tr('Bundles turned off', 'app'));
       showSettings();
       return;
     }
     var total = bundleLayersTotal(t);
     if (total !== t.pairsPerBox) {
       showModal({
-        title: 'Layers don\'t match',
-        message: 'Your bundles add up to ' + total + ' layers, but each box holds ' +
-                 t.pairsPerBox + ' pairs.',
+        title: tr("Layers don't match", 'app'),
+        message: tr('Your bundles add up to {total} layers, but each box holds {pairs} pairs.', 'app', { total: total, pairs: t.pairsPerBox }),
         rowButtons: true,
         buttons: [
           {
-            label: 'Use ' + total + ' per box', primary: true, onClick: function () {
+            label: tr('Use {total} per box', 'app', { total: total }), primary: true, onClick: function () {
               t.pairsPerBox = total;
               saveSettingsTarget();
               showSettings();
             }
           },
-          { label: 'Keep ' + t.pairsPerBox, onClick: function () { showSettings(); } }
+          { label: tr('Keep {pairs}', 'app', { pairs: t.pairsPerBox }), onClick: function () { showSettings(); } }
         ]
       });
       return;
@@ -5057,7 +5208,7 @@
   function renderMixSizes() {
     var p = activeProject();
     if (!p) return showProjects();
-    el('mixSizesTitle').textContent = p.itemName ? ('Sizes \u2014 ' + p.itemName) : 'Sizes';
+    el('mixSizesTitle').textContent = p.itemName ? tr('Sizes — {item}', 'main', { item: p.itemName }) : tr('Sizes', 'main');
     var list = el('mixSizeList');
     list.innerHTML = '';
     (p.mixEntries || []).forEach(function (e, i) {
@@ -5066,8 +5217,8 @@
       var sizeIn = document.createElement('input');
       sizeIn.type = 'text';
       sizeIn.className = 'mix-size';
-      sizeIn.placeholder = 'Size';
-      sizeIn.setAttribute('aria-label', 'Size');
+      sizeIn.placeholder = tr('Size', 'main');
+      sizeIn.setAttribute('aria-label', tr('Size', 'main'));
       sizeIn.value = e.size || '';
       sizeIn.addEventListener('input', function () {
         // sizes are always caps: s -> S
@@ -5092,8 +5243,8 @@
       var qtyIn = document.createElement('input');
       qtyIn.type = 'number';
       qtyIn.className = 'mix-qty';
-      qtyIn.placeholder = 'Qty';
-      qtyIn.setAttribute('aria-label', 'Quantity');
+      qtyIn.placeholder = tr('Qty', 'main');
+      qtyIn.setAttribute('aria-label', tr('Quantity', 'main'));
       qtyIn.setAttribute('inputmode', 'numeric');
       qtyIn.min = '1';
       qtyIn.value = e.qty || '';
@@ -5125,7 +5276,7 @@
       });
       var del = document.createElement('button');
       del.className = 'icon-btn danger';
-      del.setAttribute('aria-label', 'Delete size');
+      del.setAttribute('aria-label', tr('Delete size', 'main'));
       del.textContent = '\u00d7';
       del.onclick = function () {
         p.mixEntries.splice(i, 1);
@@ -5140,7 +5291,7 @@
     if (!(p.mixEntries || []).length) {
       var em = document.createElement('div');
       em.className = 'mix-empty';
-      em.textContent = 'Tap \uff0b to add the sizes you counted.';
+      em.textContent = tr('Tap ＋ to add the sizes you counted.', 'main');
       list.appendChild(em);
     }
     updateMixTotal();
@@ -5148,14 +5299,14 @@
   function updateMixTotal() {
     var p = activeProject();
     if (!p) return;
-    el('mixTotalLine').textContent = mixTotal(p) + ' ' + (p.itemName || 'items') + ' counted';
+    el('mixTotalLine').textContent = tr('{total} {item} counted', 'main', { total: mixTotal(p), item: p.itemName || tr('items', 'main') });
   }
 
   function showMixCapacity() {
     var p = activeProject();
     if (!p || p.mode !== 'straight') return showProjects();
-    el('mixCapTotal').textContent = mixTotal(p) + ' ' + (p.itemName || 'items') + ' counted';
-    el('mixCapLabel').textContent = 'How many ' + (p.itemName || 'items') + ' fit in each box?';
+    el('mixCapTotal').textContent = tr('{total} {item} counted', 'main', { total: mixTotal(p), item: p.itemName || tr('items', 'main') });
+    el('mixCapLabel').textContent = tr('How many {item} fit in each box?', 'main', { item: p.itemName || tr('items', 'main') });
     el('mixCapInput').value = p.boxCapacity > 0 ? p.boxCapacity : '';
     show('mixcapacity');
   }
@@ -5167,15 +5318,16 @@
     if (!m.safety) p.mixNoSafety = false; // override is moot without a safety box
     p.mixBoxes = m.boxes;
     persist();
-    var html = m.total + ' ' + (p.itemName || 'items') + ' \u00f7 ' + m.capacity +
-      ' per box = ' + m.exact.toFixed(2);
-    if (m.safety && !p.mixNoSafety) html += '<div class="sub">Over .5, so one safety box is included.</div>';
-    if (m.safety && p.mixNoSafety) html += '<div class="sub">Over .5, but you skipped the safety box.</div>';
-    html += '<div class="mix-big">Make ' + m.boxes + ' box' + (m.boxes === 1 ? '' : 'es') + '</div>';
+    var html = tr('{total} {item} ÷ {capacity} per box = {exact}', 'main', {
+      total: m.total, item: p.itemName || tr('items', 'main'), capacity: m.capacity, exact: m.exact.toFixed(2)
+    });
+    if (m.safety && !p.mixNoSafety) html += '<div class="sub">' + tr('Over .5, so one safety box is included.', 'main') + '</div>';
+    if (m.safety && p.mixNoSafety) html += '<div class="sub">' + tr('Over .5, but you skipped the safety box.', 'main') + '</div>';
+    html += '<div class="mix-big">' + tr(m.boxes === 1 ? 'Make 1 box' : 'Make {n} boxes', 'main', { n: m.boxes }) + '</div>';
     el('mixBoxesMath').innerHTML = html;
     var ov = el('mixBoxesOverride');
     ov.style.display = m.safety ? '' : 'none';
-    ov.textContent = p.mixNoSafety ? 'Add the safety box back' : 'Skip the safety box';
+    ov.textContent = p.mixNoSafety ? tr('Add the safety box back', 'main') : tr('Skip the safety box', 'main');
     show('mixboxes');
   }
 
@@ -5188,16 +5340,16 @@
     var ptr = mixPointer(p), Q = e.qty;
     var euNeed = (ptr === 1) ? 0 : (N - ptr + 1);
     if (Q <= euNeed) {
-      return 'Put 1 each in boxes ' + ptr + '\u2013' + (ptr + Q - 1) + ' (evening up).';
+      return tr('Put 1 each in boxes {a}–{b} (evening up).', 'main', { a: ptr, b: ptr + Q - 1 });
     }
     var eu = Math.min(Q, euNeed), R = Q - eu;
     var base = Math.floor(R / N), rem = R % N;
     var s = '';
-    if (eu > 0) s += 'Even out boxes ' + ptr + '\u2013' + N + ' (+1 each)';
-    if (base > 0) s += (s ? ', then ' : '') + 'add ' + base + ' per box';
+    if (eu > 0) s += tr('Even out boxes {a}–{b} (+1 each)', 'main', { a: ptr, b: N });
+    if (base > 0) s += (s ? tr(', then', 'main') + ' ' : '') + tr('add {base} per box', 'main', { base: base });
     if (rem > 0) {
-      if (base > 0) s += ' \u2014 ' + rem + ' will remain';
-      else s += (s ? ', then ' : '') + 'put 1 each in boxes 1\u2013' + rem;
+      if (base > 0) s += ' ' + tr(rem === 1 ? '— 1 will remain' : '— {rem} will remain', 'main', { rem: rem });
+      else s += (s ? tr(', then', 'main') + ' ' : '') + tr('put 1 each in boxes 1–{rem}', 'main', { rem: rem });
     }
     return s + '.';
   }
@@ -5228,7 +5380,7 @@
     }
     p.mixLevels = nw;
     p.mixFinishes[idx] = { layer: L, box: k, counts: counts, t: Date.now() };
-    p.timeline.push({ t: Date.now(), text: 'Finished ' + p.mixEntries[idx].size + ' \u2014 layer ' + L + ', box ' + k });
+    p.timeline.push({ t: Date.now(), text: tr('Finished {size} — layer {layer}, box {box}', 'main', { size: p.mixEntries[idx].size, layer: L, box: k }) });
     p.mixSizeIdx = idx + 1;
     p.mixViewIdx = p.mixSizeIdx;
     persist();
@@ -5238,7 +5390,7 @@
     var p = activeProject();
     if (!p || p.mode !== 'straight') return;
     var s = p.mixUndoStack.pop();
-    if (!s) { toast('Nothing to undo'); return; }
+    if (!s) { toast(tr('Nothing to undo', 'main')); return; }
     p.mixLevels = s.levels;
     p.mixFinishes = s.finishes;
     p.mixSizeIdx = s.sizeIdx;
@@ -5246,7 +5398,7 @@
     p.timeline.length = s.timelineLen;
     persist();
     renderMixPlacing();
-    toast('Undid finish');
+    toast(tr('Undid finish', 'main'));
   }
   // Per-size per-box counts: confirmed deltas for finished sizes, projected
   // from the estimate for the rest. Powers the Boxes preview.
@@ -5293,20 +5445,20 @@
     var idx = p.mixViewIdx, e = p.mixEntries[idx];
     var isCurrent = idx === p.mixSizeIdx;
     var fin = p.mixFinishes[idx];
-    el('mixPlacingTitle').textContent = p.itemName ? p.itemName + ' \u2014 ' + (idx + 1) + '/' + p.mixEntries.length : 'Placing';
+    el('mixPlacingTitle').textContent = p.itemName ? p.itemName + ' \u2014 ' + (idx + 1) + '/' + p.mixEntries.length : tr('Placing', 'main');
     el('mixSizeBig').textContent = e.size;
     var status = el('mixSizeStatus'), guide = el('mixGuide'), finishBtn = el('mixFinishSize');
     if (isCurrent) {
       guide.textContent = mixGuideText(p, idx);
-      status.textContent = e.qty + ' counted';
+      status.textContent = tr('{qty} counted', 'main', { qty: e.qty });
       finishBtn.style.display = '';
     } else if (fin) {
       guide.textContent = '';
-      status.textContent = 'Finished at layer ' + fin.layer + ', box ' + fin.box;
+      status.textContent = tr('Finished at layer {layer}, box {box}', 'main', { layer: fin.layer, box: fin.box });
       finishBtn.style.display = 'none';
     } else {
       guide.textContent = '';
-      status.textContent = e.qty + ' counted \u2014 not started';
+      status.textContent = tr('{qty} counted — not started', 'main', { qty: e.qty });
       finishBtn.style.display = 'none';
     }
     el('mixUndo').disabled = !p.mixUndoStack.length;
@@ -5327,39 +5479,40 @@
     if (!p) return;
     var buttons = p.mixEntries.map(function (e, i) {
       var fin = p.mixFinishes[i];
-      var st = fin ? 'done \u2014 layer ' + fin.layer + ', box ' + fin.box
-        : (i === p.mixSizeIdx ? 'placing now' : 'not started');
+      var st = fin ? tr('done — layer {layer}, box {box}', 'main', { layer: fin.layer, box: fin.box })
+        : (i === p.mixSizeIdx ? tr('placing now', 'main') : tr('not started', 'main'));
       return {
         html: e.size + ' \u2014 ' + e.qty + ' <span class="sub2">' + st + '</span>',
         onClick: function () { p.mixViewIdx = i; persist(); renderMixPlacing(); }
       };
     });
-    buttons.push({ label: 'Cancel' });
-    showModal({ title: 'Jump to size', buttons: buttons });
+    buttons.push({ label: tr('Cancel', 'main') });
+    showModal({ title: tr('Jump to size', 'main'), buttons: buttons });
   }
   function renderMixConsolidate(p) {
     var N = p.mixBoxes, C = p.boxCapacity, lv = p.mixLevels;
     var T = lv.reduce(function (s, x) { return s + x; }, 0);
-    var item = p.itemName || 'items';
+    var item = p.itemName || tr('items', 'main');
     var m = Math.max(0, N - Math.floor(T / C));
-    var html = '<div><b>' + T + '</b> ' + item + ' placed.</div>';
+    var html = '<div>' + tr('{total} {item} placed.', 'main', { total: '<b>' + T + '</b>', item: item }) + '</div>';
     if (m === 0) {
-      html += '<div class="mix-big">Every box is full \u2014 nothing to move.</div>';
+      html += '<div class="mix-big">' + tr('Every box is full — nothing to move.', 'main') + '</div>';
     } else {
       var firstEmpty = N - m + 1;
       var need = 0, avail = 0, i, rows = '';
       for (i = 0; i < N - m; i++) {
         var add = Math.max(0, C - lv[i]);
         need += add;
-        if (add > 0) rows += '<div class="trow' + (i % 2 ? ' alt' : '') + '"><div class="sz">Box ' + (i + 1) + '</div><div>add ' + add + '</div></div>';
+        if (add > 0) rows += '<div class="trow' + (i % 2 ? ' alt' : '') + '"><div class="sz">' + tr('Box {n}', 'main', { n: i + 1 }) + '</div><div>' + tr('add {n}', 'main', { n: add }) + '</div></div>';
       }
       for (i = N - m; i < N; i++) avail += lv[i];
       var back = avail - need;
-      html += '<div class="mix-big">Empty box' + (m === 1 ? '' : 'es') + ' ' + firstEmpty + (m === 1 ? '' : '\u2013' + N) +
-        ' (' + m + ' box' + (m === 1 ? '' : 'es') + ')</div>';
-      html += '<div class="sub" style="margin-bottom:0.5rem">' + avail + ' ' + item + ' to redistribute.</div>';
+      html += '<div class="mix-big">' + (m === 1
+        ? tr('Empty box {n} (1 box)', 'main', { n: firstEmpty })
+        : tr('Empty boxes {a}–{b} ({n} boxes)', 'main', { a: firstEmpty, b: N, n: m })) + '</div>';
+      html += '<div class="sub" style="margin-bottom:0.5rem">' + tr('{avail} {item} to redistribute.', 'main', { avail: avail, item: item }) + '</div>';
       html += rows;
-      html += '<div class="sub" style="margin-top:0.5rem">' + back + ' go back into box ' + firstEmpty + '.</div>';
+      html += '<div class="sub" style="margin-top:0.5rem">' + tr(back === 1 ? '1 goes back into box {box}.' : '{back} go back into box {box}.', 'main', { back: back, box: firstEmpty }) + '</div>';
     }
     el('mixConsolidateBody').innerHTML = html;
   }
@@ -5496,17 +5649,17 @@
     var idx = p.mixSizeIdx;
     if (idx >= p.mixEntries.length) return;
     var plan = mixPlannedEnd(p, idx);
-    var layerPicker = makeSlotPicker(1, 999, plan.layer, 'Layer');
-    var boxPicker = makeSlotPicker(1, p.mixBoxes, plan.box, 'Box');
+    var layerPicker = makeSlotPicker(1, 999, plan.layer, tr('Layer', 'main'));
+    var boxPicker = makeSlotPicker(1, p.mixBoxes, plan.box, tr('Box', 'main'));
     showModal({
-      title: p.mixEntries[idx].size + ' \u2014 where did you leave off?',
+      title: tr('{size} — where did you leave off?', 'main', { size: p.mixEntries[idx].size }),
       buttons: [
         {
-          label: 'Done', primary: true, onClick: function () {
+          label: tr('Done', 'main'), primary: true, onClick: function () {
             commitMixFinish(p, idx, layerPicker.get(), boxPicker.get());
           }
         },
-        { label: 'Cancel' }
+        { label: tr('Cancel', 'main') }
       ]
     });
     // slot pickers go above the buttons
@@ -5524,13 +5677,13 @@
     for (var i = 0; i < p.mixBoxes; i++) {
       (function (i) {
         buttons.push({
-          label: 'Box ' + (i + 1) + ' \u2014 ' + p.mixLevels[i],
+          label: tr('Box {box} — {level}', 'main', { box: i + 1, level: p.mixLevels[i] }),
           onClick: function () { showMixBox(i); }
         });
       })(i);
     }
-    buttons.push({ label: 'Cancel' });
-    showModal({ title: 'Pick a box', buttons: buttons });
+    buttons.push({ label: tr('Cancel', 'main') });
+    showModal({ title: tr('Pick a box', 'main'), buttons: buttons });
   }
   var mixBoxIdx = 0;
   function showMixBox(i) {
@@ -5542,11 +5695,11 @@
     var p = activeProject();
     if (!p || p.mode !== 'straight') return showProjects();
     var proj = mixProjection(p);
-    el('mixBoxTitle').textContent = 'Box ' + (mixBoxIdx + 1) + ' of ' + p.mixBoxes;
+    el('mixBoxTitle').textContent = tr('Box {box} of {total}', 'main', { box: mixBoxIdx + 1, total: p.mixBoxes });
     var anyProjected = proj.some(function (s) { return !s.done; });
     el('mixBoxNote').textContent = anyProjected
-      ? 'Preview \u2014 unfinished sizes are projected from your counts.'
-      : 'Final \u2014 all sizes finished.';
+      ? tr('Preview — unfinished sizes are projected from your counts.', 'main')
+      : tr('Final — all sizes finished.', 'main');
     var tb = el('mixBoxRows');
     tb.innerHTML = '';
     var total = 0, i;
@@ -5565,16 +5718,16 @@
       row.appendChild(ct);
       tb.appendChild(row);
     });
-    var tr = document.createElement('div');
-    tr.className = 'trow total';
+    var totalRow = document.createElement('div');
+    totalRow.className = 'trow total';
     var tl = document.createElement('div');
     tl.className = 'sz';
-    tl.textContent = 'Total';
+    tl.textContent = tr('Total', 'main');
     var tv = document.createElement('div');
     tv.textContent = total;
-    tr.appendChild(tl);
-    tr.appendChild(tv);
-    tb.appendChild(tr);
+    totalRow.appendChild(tl);
+    totalRow.appendChild(tv);
+    tb.appendChild(totalRow);
   }
 
   // Straight-mix placing state: per-box levels, first unfinished size,
@@ -5718,7 +5871,7 @@
     });
     // projects
     function createRegularProject() {
-      var name = M.Store.uniqueName(projects, M.projectDisplayName(new Date()));
+      var name = M.Store.uniqueName(projects, localizedDateName(new Date(), 'main'));
       var p = M.Store.blankProject(name);
       p.mode = 'regular';
       p.pairsPerBox = settings.pairsPerBox;
@@ -5730,7 +5883,7 @@
       showEntry();
     }
     function createStraightProject(itemName) {
-      var name = M.Store.uniqueName(projects, M.projectDisplayName(new Date()));
+      var name = M.Store.uniqueName(projects, localizedDateName(new Date(), 'main'));
       var p = M.Store.blankProject(name);
       p.mode = 'straight';
       p.itemName = itemName;
@@ -5744,29 +5897,29 @@
     }
     function askMixItem() {
       showModal({
-        title: 'What item are you mixing?',
-        inputs: [{ label: 'Item', hint: 'shirts, hoodies, jackets\u2026' }],
+        title: tr('What item are you mixing?', 'main'),
+        inputs: [{ label: tr('Item', 'main'), hint: tr('shirts, hoodies, jackets…', 'main') }],
         buttons: [
           {
-            label: 'Done', primary: true, onClick: function (o) {
+            label: tr('Done', 'main'), primary: true, onClick: function (o) {
               var name = (o.input.value || '').trim().slice(0, 24);
-              if (!name) { toast('Name the item first'); return false; }
+              if (!name) { toast(tr('Name the item first', 'main')); return false; }
               createStraightProject(name);
             }
           },
-          { label: 'Cancel' }
+          { label: tr('Cancel', 'main') }
         ]
       });
     }
     el('newProjectBtn').onclick = function () {
       showModal({
-        title: 'New project',
+        title: tr('New project', 'main'),
         rowButtons: true,
         buttons: [
-          { label: 'Regular pull', primary: true, onClick: function () { createRegularProject(); } },
+          { label: tr('Regular pull', 'main'), primary: true, onClick: function () { createRegularProject(); } },
           // return false: askMixItem opens its own modal in the same overlay,
           // so the first modal must not auto-close (which would kill the second).
-          { label: 'Straight mix', onClick: function () { askMixItem(); return false; } }
+          { label: tr('Straight mix', 'main'), onClick: function () { askMixItem(); return false; } }
         ]
       });
     };
@@ -5794,10 +5947,10 @@
          Take photo button. (Not every browser fires this — Cancel is
          always there as the fallback.) */
       if (textWaitOpen) {
-        showTextWait(2, 'No photo taken yet — tap Take photo to try again.',
+        showTextWait(2, tr('No photo taken yet — tap Take photo to try again.', 'main'),
           [textWaitTakePhotoBtn(), textWaitCancelBtn()]);
       } else if (textOverlayOpen() && !textReading) {
-        textStatus('No photo taken — tap Take photo to try again.');
+        textStatus(tr('No photo taken — tap Take photo to try again.', 'main'));
         setTextButtonsDisabled(false);
       }
     });
@@ -5870,21 +6023,21 @@
     var p = activeProject();
     if (!p) return;
     showModal({
-      title: 'Menu',
+      title: tr('Menu', 'main'),
       buttons: [
         {
-          label: 'Review sizes', onClick: function () {
+          label: tr('Review sizes', 'main'), onClick: function () {
             current = 0; if (!reviewing) saveCurrent(); renderPlacing();
           }
         },
-        { label: 'Preparation', onClick: function () { return showPreparation(); } },
+        { label: tr('Preparation', 'main'), onClick: function () { return showPreparation(); } },
         {
-          label: 'Go to current size', onClick: function () {
+          label: tr('Go to current size', 'main'), onClick: function () {
             current = firstOpenSize(p); if (!reviewing) saveCurrent(); renderPlacing();
           }
         },
-        { label: 'Reset placing progress', onClick: function () { onResetPlacing(); } },
-        { label: 'Cancel' }
+        { label: tr('Reset placing progress', 'main'), onClick: function () { onResetPlacing(); } },
+        { label: tr('Cancel', 'main') }
       ]
     });
   }
@@ -5903,21 +6056,21 @@
     var e = p.entries[current];
     if (p.doneSizes.indexOf(current) >= 0) {
       showModal({
-        title: 'Preparation',
-        message: M.prettySize(e) + ' is already done \u2014 Preparation is for sizes you haven\u2019t finished yet.',
-        buttons: [{ label: 'OK', primary: true }]
+        title: tr('Preparation', 'main'),
+        message: tr('{size} is already done — Preparation is for sizes you haven’t finished yet.', 'main', { size: sizeLabel(e) }),
+        buttons: [{ label: tr('OK', 'main'), primary: true }]
       });
       return false;
     }
     var target = M.placeTarget(p, current);
     showModal({
-      title: 'Preparation',
-      message: M.prettySize(e) + ' \u2014 how many pairs does this size actually have?',
+      title: tr('Preparation', 'main'),
+      message: tr('{size} — how many pairs does this size actually have?', 'main', { size: sizeLabel(e) }),
       input: { value: String(target), numeric: true },
       rowButtons: true,
       buttons: [
         {
-          label: 'OK', primary: true, onClick: function (api) {
+          label: tr('OK', 'main'), primary: true, onClick: function (api) {
             var v = parseInt(api.input.value, 10);
             if (isNaN(v)) return;
             v = Math.max(0, v);
@@ -5925,7 +6078,7 @@
             return confirmPreparation(v, target);
           }
         },
-        { label: 'Cancel' }
+        { label: tr('Cancel', 'main') }
       ]
     });
     // False keeps the count popup open: the menu button's wrapper would
@@ -5946,23 +6099,22 @@
     if (change < 0) {
       var shortfall = -change;
       var dest = shortfallDestination(p, current);
-      var msg = M.prettySize(e) + ' has ' + v + ' pairs out of ' + target +
-        ' planned. The missing ' + shortfall;
+      var msg = tr(v === 1 ? '{size} has 1 pair out of {target} planned.' : '{size} has {value} pairs out of {target} planned.', 'main', { size: sizeLabel(e), value: v, target: target });
       if (dest.kind === 'size') {
-        msg += ' will be added to ' + M.prettySize(p.entries[dest.idx]) + '.';
+        msg += ' ' + tr(shortfall === 1 ? 'The missing 1 will be added to {size}.' : 'The missing {n} will be added to {size}.', 'main', { n: shortfall, size: sizeLabel(p.entries[dest.idx]) });
       } else if (dest.kind === 'create') {
-        msg += '. A new size, Any Size, will be added with the missing ' + shortfall + '.';
+        msg += ' ' + tr(shortfall === 1 ? 'A new size, Any Size, will be added with the missing 1.' : 'A new size, Any Size, will be added with the missing {n}.', 'main', { n: shortfall });
       } else {
-        msg += ' will be dropped \u2014 there\u2019s no next size to add them to.';
+        msg += ' ' + tr(shortfall === 1 ? 'The missing 1 will be dropped — there’s no next size to add it to.' : 'The missing {n} will be dropped — there’s no next size to add them to.', 'main', { n: shortfall });
       }
-      msg += ' Are you sure?';
+      msg += ' ' + tr('Are you sure?', 'main');
       showModal({
-        title: 'Shortfall?',
+        title: tr('Shortfall?', 'main'),
         message: msg,
         rowButtons: true,
         buttons: [
-          { label: 'Yes', primary: true, onClick: function () { applyPreparation(v, change, dest); } },
-          { label: 'No' }
+          { label: tr('Yes', 'main'), primary: true, onClick: function () { applyPreparation(v, change, dest); } },
+          { label: tr('No', 'main') }
         ]
       });
     } else {
@@ -5970,25 +6122,22 @@
       var tgt = nextUnfinishedAfter(p, current);
       if (tgt < 0) {
         showModal({
-          title: 'Extra pairs',
-          message: excess + ' extra, but there\u2019s no next size \u2014 ' +
-                   'the total won\u2019t fill boxes evenly.',
+          title: tr('Extra pairs', 'main'),
+          message: tr('{excess} extra, but there’s no next size — the total won’t fill boxes evenly.', 'main', { excess: excess }),
           rowButtons: true,
           buttons: [
-            { label: 'Keep it', primary: true, onClick: function () { applyPreparation(v, change, null); } },
-            { label: 'Fix it' }
+            { label: tr('Keep it', 'main'), primary: true, onClick: function () { applyPreparation(v, change, null); } },
+            { label: tr('Fix it', 'main') }
           ]
         });
       } else {
         showModal({
-          title: 'Extra pairs',
-          message: M.prettySize(e) + ' has ' + v + ' pairs, but ' + target +
-                   ' were planned \u2014 ' + excess + ' extra. Subtract ' + excess +
-                   ' from ' + M.prettySize(p.entries[tgt]) + '?',
+          title: tr('Extra pairs', 'main'),
+          message: tr('{size} has {value} pairs, but {target} were planned — {excess} extra. Subtract {excess} from {next}?', 'main', { size: sizeLabel(e), value: v, target: target, excess: excess, next: sizeLabel(p.entries[tgt]) }),
           rowButtons: true,
           buttons: [
-            { label: 'Yes', primary: true, onClick: function () { applyPreparation(v, change, { kind: 'size', idx: tgt }); } },
-            { label: 'Fix it' }
+            { label: tr('Yes', 'main'), primary: true, onClick: function () { applyPreparation(v, change, { kind: 'size', idx: tgt }); } },
+            { label: tr('Fix it', 'main') }
           ]
         });
       }
@@ -6004,11 +6153,12 @@
   function applyPreparation(v, change, dest) {
     var p = activeProject();
     var now = Date.now();
-    var note = 'prepared as ' + v + ' pairs';
+    var note = tr(v === 1 ? 'prepared as 1 pair' : 'prepared as {value} pairs', 'main', { value: v });
     if (dest && dest.kind === 'size') {
       applyTransfer(p, current, dest.idx, -change);
-      note += ' (' + (change < 0 ? (-change) + ' moved to ' : change + ' taken from ') +
-        M.prettySize(p.entries[dest.idx]) + ')';
+      note += ' ' + (change < 0
+        ? tr(-change === 1 ? '(1 moved to {size})' : '({n} moved to {size})', 'main', { n: -change, size: sizeLabel(p.entries[dest.idx]) })
+        : tr(change === 1 ? '(1 taken from {size})' : '({n} taken from {size})', 'main', { n: change, size: sizeLabel(p.entries[dest.idx]) }));
     } else if (dest && dest.kind === 'create') {
       var shortfall = -change;
       var newIdx = p.entries.length;
@@ -6016,14 +6166,14 @@
       p.placingEvents.push({ size: current, count: 0, t: now,
         anySizeCreated: newIdx, delta: shortfall });
       p.timeline.push({ size: newIdx, t: now,
-        text: 'created with ' + shortfall + ' pairs (shortfall from ' + M.prettySize(p.entries[current]) + ')' });
-      note += ' (Any Size created with ' + shortfall + ')';
+        text: tr(shortfall === 1 ? 'created with 1 pair (shortfall from {size})' : 'created with {n} pairs (shortfall from {size})', 'main', { n: shortfall, size: sizeLabel(p.entries[current]) }) });
+      note += ' ' + tr('(Any Size created with {n})', 'main', { n: shortfall });
     } else {
       // No target to roll to: record the change itself, so the denominator
       // still moves and Undo can revert it. (A transfer event can't carry
       // this — its undo indexes the target's qty, and there is no target.)
       p.placingEvents.push({ size: current, count: 0, t: now, prepDelta: change });
-      note += ' (no next size)';
+      note += ' ' + tr('(no next size)', 'main');
     }
     p.timeline.push({ size: current, t: now, text: note });
     persist();
@@ -6041,7 +6191,7 @@
     el('shareAppBtn').onclick = function () { showSharePopup(); };
     el('leaderboardBtn').onclick = function () { showLeaderboard('settings'); };
     el('breakAddBtn').onclick = function () {
-      if (settings.breaks.length >= 6) { toast('Six breaks is plenty for one day'); return; }
+      if (settings.breaks.length >= 6) { toast(tr('Six breaks is plenty for one day', 'app')); return; }
       settings.breaks.push({ start: '12:00', end: '12:15' });
       saveSettings();
       renderBreakRows();
@@ -6112,19 +6262,21 @@
       settings.experimental = !settings.experimental;
       saveSettings();
       renderAdvanced();
-      toast(settings.experimental ? 'Experimental features on' : 'Experimental features off');
+      toast(settings.experimental ? tr('Experimental features on', 'app') : tr('Experimental features off', 'app'));
     };
     el('setAwakeToggle').onclick = function () {
       settings.keepAwake = !settings.keepAwake;
       saveSettings();
       applyWakeLock();
       renderAdvanced();
-      toast(settings.keepAwake ? 'Screen will stay awake while placing' : 'Screen can sleep again');
+      toast(settings.keepAwake ? tr('Screen will stay awake while placing', 'app') : tr('Screen can sleep again', 'app'));
     };
     document.addEventListener('visibilitychange', function () { applyWakeLock(); });
+    el('languageBtn').onclick = function () { showLanguageChooser(); };
     el('advancedSettingsBtn').onclick = function () { showAdvanced(); };
     el('advancedBack').onclick = goBackView;
     el('scanEngineBtn').onclick = function () { showEngineChooser(); };
+    el('spanishScopeBtn').onclick = function () { showSpanishScopeChooser(); };
     el('modulesBtn').onclick = function () { showModules(); };
     el('benchmarkBtn').onclick = function () { showBenchmark(); };
     el('benchmarkBack').onclick = goBackView;
@@ -6160,7 +6312,7 @@
     window.addEventListener('appinstalled', function () {
       installPromptEvt = null;
       updateInstallBtn();
-      toast('App installed');
+      toast(tr('App installed', 'app'));
     });
     var nav = window.navigator || {};
     if ('serviceWorker' in nav) {
@@ -6170,14 +6322,14 @@
     el('resetDefaultsBtn').onclick = function () {
       var isProj = settingsCtx.mode === 'project' && !!settingsCtx.project;
       showModal({
-        title: 'Reset to defaults?',
+        title: tr('Reset to defaults?', 'app'),
         message: isProj
-          ? 'Reset this project\'s pairs per box, flipping and bundles to the current defaults?'
-          : 'Restores pairs per box (25), bundles, quick-add buttons, UI scale, dark mode and break times to the original settings.',
+          ? tr("Reset this project's pairs per box, flipping and bundles to the current defaults?", 'app')
+          : tr('Restores pairs per box (25), bundles, quick-add buttons, UI scale, dark mode and break times to the original settings.', 'app'),
         rowButtons: true,
         buttons: [
           {
-            label: 'Reset', danger: true, onClick: function () {
+            label: tr('Reset', 'app'), danger: true, onClick: function () {
               if (isProj) {
                 var p = settingsCtx.project;
                 p.pairsPerBox = settings.pairsPerBox;
@@ -6185,14 +6337,18 @@
                 p.bundles = cloneBundles(settings.bundles);
                 persist();
               } else {
+                var keepLanguage = settings.language;
+                var keepSpanishScope = settings.spanishScope;
                 settings = defaultSettings();
+                settings.language = keepLanguage;
+                settings.spanishScope = keepSpanishScope;
                 saveSettings();
               }
               renderSettings();
-              toast('Settings reset');
+              toast(tr('Settings reset', 'app'));
             }
           },
-          { label: 'Cancel' }
+          { label: tr('Cancel', 'app') }
         ]
       });
     };
@@ -6223,11 +6379,11 @@
         var hasSize = (e.size || '').trim().length > 0, hasQty = (e.qty || 0) > 0;
         return hasSize !== hasQty;
       });
-      if (partial) { toast('Every row needs a size and a quantity'); return; }
+      if (partial) { toast(tr('Every row needs a size and a quantity', 'main')); return; }
       p.mixEntries = rows.filter(function (e) {
         return (e.size || '').trim().length > 0 && (e.qty || 0) > 0;
       });
-      if (!p.mixEntries.length) { toast('Add at least one size'); return; }
+      if (!p.mixEntries.length) { toast(tr('Add at least one size', 'main')); return; }
       persist();
       showMixCapacity();
     };
@@ -6236,7 +6392,7 @@
       var p = activeProject();
       if (!p) return showProjects();
       var v = Math.max(0, parseInt(el('mixCapInput').value, 10) || 0);
-      if (!(v > 0)) { toast('Enter how many fit in each box'); return; }
+      if (!(v > 0)) { toast(tr('Enter how many fit in each box', 'main')); return; }
       p.boxCapacity = v;
       persist();
       showMixBoxes();
@@ -6255,7 +6411,7 @@
       p.locked = true;
       ensureMixPlacing(p);
       persist();
-      toast('Project saved');
+      toast(tr('Project saved', 'main'));
       showMixPlacing();
     };
     el('mixPlacingBack').onclick = goBackView;
